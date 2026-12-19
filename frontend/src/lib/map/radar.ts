@@ -29,27 +29,37 @@ export function createRadar(cells: RainCell[]) {
 
   const wrap = (val: number, min: number, span: number) => min + ((((val - min) % span) + span) % span);
 
-  // Preallocate FeatureCollection, Feature objects, properties, and coordinate pairs once.
   const preallocatedFeatures: GeoJSON.Feature<GeoJSON.Point, RadarProps>[] = [];
   const featureCoords: [number, number][] = [];
   const featureProps: RadarProps[] = [];
-  for (let i = 0; i < cells.length * 4; i += 1) {
-    const coords: [number, number] = [0, 0];
-    const props: RadarProps = { r: 0, color: '#38BDF8', opacity: 0 };
-    featureCoords.push(coords);
-    featureProps.push(props);
-    preallocatedFeatures.push({
-      type: 'Feature',
-      properties: props,
-      geometry: { type: 'Point', coordinates: coords },
-    });
-  }
   const featureCollection: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
     features: preallocatedFeatures,
   };
 
+  function syncBuffer(): void {
+    const needed = cells.length * 4;
+    while (preallocatedFeatures.length < needed) {
+      const coords: [number, number] = [0, 0];
+      const props: RadarProps = { r: 0, color: '#38BDF8', opacity: 0 };
+      featureCoords.push(coords);
+      featureProps.push(props);
+      preallocatedFeatures.push({
+        type: 'Feature',
+        properties: props,
+        geometry: { type: 'Point', coordinates: coords },
+      });
+    }
+    if (preallocatedFeatures.length > needed) {
+      preallocatedFeatures.length = needed;
+      featureCoords.length = needed;
+      featureProps.length = needed;
+    }
+  }
+  syncBuffer();
+
   function buildFeatures(timestamp: number): GeoJSON.FeatureCollection {
+    syncBuffer();
     if (!startTs) startTs = timestamp;
     const elapsedSec = (timestamp - startTs) / 1000;
 

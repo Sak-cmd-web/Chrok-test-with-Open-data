@@ -7,9 +7,9 @@ import type { MapStyleId } from '../../lib/map/customStyle';
 import { getPreference, setPreference } from '../../lib/platform/preferences';
 import { createRouteService } from '../../lib/routeService';
 import { authService } from '../../services/authService';
-import { fetchFloodSpots, fetchRainNowcast, planLiveRoute, startVisibilityPolling, trackUserAction } from '../../services/apiClient';
+import { fetchFloodSpots, fetchRainNowcast, fetchSeedPlaces, planLiveRoute, startVisibilityPolling, trackUserAction } from '../../services/apiClient';
 import { setLiveWeather } from '../../lib/map/constants';
-import { HOME, LIVE_HEADING, ROUTES, isInPhnomPenh, resolveRecord, setCustomPin, setHomeLocation, setLiveHeading, setLiveMotion, spots } from '../../services/floodData';
+import { HOME, LIVE_HEADING, isInPhnomPenh, resolveRecord, setCustomPin, setHomeLocation, setLiveHeading, setLiveMotion, setOpenDataPlacesAndShelters, setOpenDataSpots, spots } from '../../services/floodData';
 import { useBottomSheet } from '../../hooks/useBottomSheet';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { useMapStyle } from '../../hooks/useMapStyle';
@@ -83,7 +83,7 @@ export function useDashboard() {
   mapStyleRef.current = mapStyle.style;
   const viewport = useViewport(appRef, topRef);
   const routeService = useMemo(
-    () => createRouteService({ home: HOME, routes: ROUTES, floodSpots: spots, resolve: resolveRecord }),
+    () => createRouteService({ home: HOME, floodSpots: spots, resolve: resolveRecord }),
     [],
   );
 
@@ -159,6 +159,29 @@ export function useDashboard() {
 
   useEffect(() => {
     let active = true;
+    fetchSeedPlaces().then((seedItems) => {
+      if (!active || !seedItems?.length) return;
+      const nextPlaces = seedItems
+        .filter((item) => item.kind === 'p')
+        .map((item) => ({
+          n: item.name,
+          k: item.name_km || item.name,
+          p: [item.lat, item.lng] as LatLng,
+          sub: item.sub || `${item.elevation_m.toFixed(1)} m FABDEM`,
+        }));
+      const nextShelters = seedItems
+        .filter((item) => item.kind === 'h')
+        .map((item) => ({
+          n: item.name,
+          k: item.name_km || item.name,
+          p: [item.lat, item.lng] as LatLng,
+          ty: (item.ty ?? 'S') as 'M' | 'P' | 'K' | 'S',
+        }));
+      setOpenDataPlacesAndShelters(nextPlaces, nextShelters);
+      setFloodRev((r) => r + 1);
+      map()?.draw();
+    });
+
     const refreshLive = () => {
       fetchRainNowcast().then((rain) => {
         if (!active || !rain) return;
@@ -171,20 +194,20 @@ export function useDashboard() {
       });
       fetchFloodSpots().then((remote) => {
         if (!active || !remote?.length) return;
-        let changed = false;
-        remote.forEach((item, idx) => {
-          if (spots[idx] && Array.isArray(item.depths_cm) && item.depths_cm.length >= 4) {
-            const vals = item.depths_cm.slice(0, 5);
-            while (vals.length < 5) vals.push(vals[vals.length - 1] ?? 0);
-            if (Math.max(...vals) > 0) {
-              const prev = spots[idx].d;
-              if (prev.length !== vals.length || vals.some((v, i) => prev[i] !== v)) {
-                spots[idx].d = vals;
-                changed = true;
-              }
-            }
-          }
+        const nextSpots = remote.map((item) => {
+          const vals = Array.isArray(item.depths_cm) ? item.depths_cm.slice(0, 5) : [0, 0, 0, 0, 0];
+          while (vals.length < 5) vals.push(vals[vals.length - 1] ?? 0);
+          return {
+            n: item.name,
+            k: item.name_km || item.name,
+            p: [item.lat, item.lng] as LatLng,
+            d: vals,
+          };
         });
+        const changed =
+          spots.length !== nextSpots.length ||
+          nextSpots.some((s, i) => spots[i]?.n !== s.n || spots[i]?.d.some((v, k) => v !== s.d[k]));
+        setOpenDataSpots(nextSpots);
         if (changed) setFloodRev((r) => r + 1);
         map()?.draw();
       });

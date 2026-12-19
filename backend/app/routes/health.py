@@ -16,9 +16,9 @@ async def health(request: Request) -> dict:
         "opendata_integrated": True,
         "router": "neural-astar-turn-penalties-alt-routes",
         "models": [
-            "rainfall_mlp_v1",
+            "rainfall_mlp_chirps_opendata_v2",
             "flood_depth_mlp_opendata_v2",
-            "traffic_mlp_v1",
+            "traffic_mlp_opendata_v2",
             "impact_mlp_opendata_v2",
             "route_cost_mlp_opendata_v2",
         ],

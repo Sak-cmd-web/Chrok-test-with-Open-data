@@ -1,12 +1,12 @@
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../../../components/Icon';
 import type { IconName } from '../../../components/icons';
-import { SHICON } from '../../../data/places';
+import { SHICON } from '../../../services/floodData';
 import { LEVEL_COLOR, levelOf } from '../../../lib/floodRisk';
 import type { FloodSpot, Place, Ref, Shelter } from '../../../types';
 import { useView } from '../ViewContext';
 
-const SHELTER_BG = { P: '#1A73E8', K: '#E37400', M: '#9334E6' } as const;
+const SHELTER_BG = { P: '#1A73E8', K: '#E37400', M: '#9334E6', S: '#10B981' } as const;
 
 interface PlaceRowProps {
   target: Ref;
@@ -26,10 +26,10 @@ export const PlaceRow = memo(function PlaceRow({ target, right, onOpen }: PlaceR
 
   if (target.kind === 'h') {
     const shelter = record as Shelter;
-    icon = SHICON[shelter.ty] as IconName;
-    style.background = SHELTER_BG[shelter.ty];
+    icon = (SHICON[shelter.ty] ?? 'pin') as IconName;
+    style.background = SHELTER_BG[shelter.ty] ?? '#10B981';
     style.color = '#fff';
-    subtitle = copy.type[shelter.ty];
+    subtitle = copy.type[shelter.ty] ?? copy.type.S;
   } else if (target.kind === 's') {
     const spot = record as FloodSpot;
     const level = levelOf(spot.d[step]);

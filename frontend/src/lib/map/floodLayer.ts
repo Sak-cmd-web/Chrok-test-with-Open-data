@@ -5,18 +5,13 @@ import { labelAnchorId } from './anchor';
 import { emptyFeatureCollection } from './constants';
 
 /**
- * Street-corridor orientations (in degrees clockwise from north) for Phnom Penh's
- * known flood hotspots, so floodwater pools along the actual avenues & cross-streets
- * rather than as artificial circles.
+ * Geometric street-corridor orientations derived from the Phnom Penh grid
+ * so floodwater pools along road corridors rather than as artificial circles.
  */
-const STREET_CORRIDORS: { lat: number; lng: number; mainBear: number; crossBear: number }[] = [
-  { lat: 11.5665, lng: 104.9055, mainBear: 88, crossBear: 178 },  // Phsar Depo (St. 182 x Kampuchea Krom)
-  { lat: 11.5600, lng: 104.9120, mainBear: 92, crossBear: 2 },    // Olympic Stadium St.
-  { lat: 11.5560, lng: 104.9200, mainBear: 176, crossBear: 86 },  // St. 63 x Sihanouk Blvd
-  { lat: 11.5680, lng: 104.9120, mainBear: 90, crossBear: 178 },  // St. 182 (Depo market)
-  { lat: 11.5490, lng: 104.9120, mainBear: 96, crossBear: 6 },    // Mao Tse Toung x St. 155
-  { lat: 11.5425, lng: 104.9150, mainBear: 175, crossBear: 85 },  // Tuol Tompoung
-];
+function bearingsForSpot(_spot: FloodSpot, index: number): { mainBear: number; crossBear: number } {
+  const mainBear = (index % 2 === 0 ? 88 : 176) + ((index * 7) % 9) - 4;
+  return { mainBear, crossBear: (mainBear + 90) % 180 };
+}
 
 const EARTH_R = 6378137;
 
@@ -74,16 +69,7 @@ function waterColorForDepth(depth: number): { outer: string; core: string; crest
   return { outer: '#34D399', core: '#16A34A', crest: '#A7F3D0' };
 }
 
-function bearingsForSpot(spot: FloodSpot, index: number): { mainBear: number; crossBear: number } {
-  for (const c of STREET_CORRIDORS) {
-    if (Math.hypot(spot.p[0] - c.lat, spot.p[1] - c.lng) < 0.0025) {
-      return { mainBear: c.mainBear, crossBear: c.crossBear };
-    }
-  }
-  // Default to Phnom Penh's street grid with slight per-spot variation
-  const mainBear = (index % 2 === 0 ? 88 : 176) + ((index * 7) % 9) - 4;
-  return { mainBear, crossBear: (mainBear + 90) % 180 };
-}
+// street-grid bearing helper defined above
 
 const EMPTY_FC: GeoJSON.FeatureCollection = emptyFeatureCollection();
 const RIPPLE_STEPS = 24;

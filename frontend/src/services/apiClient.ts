@@ -178,6 +178,18 @@ export interface RemoteRouteOption {
   segment_congestion: number[];
 }
 
+export interface SeedPlace {
+  kind: 'p' | 'h';
+  id: number;
+  name: string;
+  name_km: string;
+  sub?: string;
+  ty?: 'M' | 'P' | 'K' | 'S';
+  lat: number;
+  lng: number;
+  elevation_m: number;
+}
+
 export interface RemotePlace {
   id: number;
   name: string;
@@ -260,6 +272,7 @@ export const fetchRainNowcast = () => getJson<RainNowcastResponse>('/flood/rain'
 export const fetchFloodSpots = () => getJson<RemoteFloodSpot[]>('/flood/spots', 10_000);
 export const fetchFloodImpact = (step = 0) => getJson<RemoteFloodImpactZone[]>(`/flood/impact?step=${step}`, 12_000);
 export const fetchTrafficSegments = (step = 0) => getJson<RemoteTrafficSegment[]>(`/traffic/segments?step=${step}`, 12_000);
+export const fetchSeedPlaces = () => getJson<SeedPlace[]>('/places/all', 300_000);
 export const searchLivePlaces = (query: string, limit = 25) =>
   getJson<RemotePlace[]>(`/places/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`, 30_000);
 export const fetchNearbyPlaces = (lat: number, lng: number, category?: string, limit = 25) =>

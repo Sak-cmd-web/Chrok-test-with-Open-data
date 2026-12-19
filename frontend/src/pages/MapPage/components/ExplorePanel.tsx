@@ -17,9 +17,6 @@ interface ExplorePanelProps {
   onSelectCategory: (index: number) => void;
 }
 
-const SHELTER_REFS: Ref[] = shelters.map((_, i) => ({ kind: 'h', i }));
-const FUEL_REFS: Ref[] = SHELTER_REFS.filter((ref) => shelters[ref.i].ty === 'P');
-const MARKET_REFS: Ref[] = SHELTER_REFS.filter((ref) => shelters[ref.i].ty === 'K');
 const HOME_REF: Ref = { kind: 'p', i: 0 };
 
 const SEVERITY_COLOR: Record<string, string> = {
@@ -75,6 +72,10 @@ export const ExplorePanel = memo(function ExplorePanel({ category, onOpen, onFoc
     };
   }, [step]);
 
+  const shelterRefs = useMemo<Ref[]>(() => shelters.map((_, i) => ({ kind: 'h', i })), [floodRev]);
+  const fuelRefs = useMemo<Ref[]>(() => shelterRefs.filter((ref) => shelters[ref.i]?.ty === 'P'), [shelterRefs]);
+  const marketRefs = useMemo<Ref[]>(() => shelterRefs.filter((ref) => shelters[ref.i]?.ty === 'K'), [shelterRefs]);
+
   const floodRefs = useMemo<Ref[]>(
     () => spots.map((_, i): Ref => ({ kind: 's', i })).sort((a, b) => spots[b.i].d[step] - spots[a.i].d[step]),
     [step, floodRev],
@@ -96,19 +97,19 @@ export const ExplorePanel = memo(function ExplorePanel({ category, onOpen, onFoc
   const list = useMemo(() => {
     if (category < 0) return null;
     if (category === 3) return floodRefs;
-    if (category === 1) return FUEL_REFS;
-    if (category === 2) return MARKET_REFS;
-    return SHELTER_REFS;
-  }, [category, floodRefs]);
+    if (category === 1) return fuelRefs;
+    if (category === 2) return marketRefs;
+    return shelterRefs;
+  }, [category, floodRefs, fuelRefs, marketRefs, shelterRefs]);
 
   const alerts = useMemo(() => floodRefs.slice(0, 3), [floodRefs]);
 
   const nearby = useMemo(
     () =>
-      [...SHELTER_REFS]
+      [...shelterRefs]
         .sort((a, b) => distanceMeters(HOME, shelters[a.i].p) - distanceMeters(HOME, shelters[b.i].p))
         .slice(0, 4),
-    [homeRev],
+    [homeRev, shelterRefs],
   );
 
   const topImpactZones = useMemo(() => (impactZones?.length ? impactZones.slice(0, 5) : null), [impactZones]);

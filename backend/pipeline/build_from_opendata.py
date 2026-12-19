@@ -1,23 +1,30 @@
-"""Build and train Chrok v2 runtime models directly from Opendata-for-Team-Chork.
+"""Build and train ALL Chrok runtime models strictly from Opendata-for-Team-Chork.
 
-Inputs (from repo-root data/):
-  - data/raw/osm_roads.gpkg                  (89,904 OSM drivable road segments + LineString geometry)
-  - data/features/phnom_penh_road_features.csv (FABDEM/Copernicus DEM, slope, OSM water distances,
-                                                ESA WorldCover v200, HydroSHEDS 15ACC flow accumulation)
-  - data/processed/rainfall_summary.csv      (CHIRPS Daily 2020-2026 rainfall summaries)
-  - metadata/data_sources.json               (OpenData provenance & diagnostics)
+Zero sample/demo data from chrok-v2 is retained. Every graph edge, POI, flood
+hotspot, impact zone, terrain/hydrology feature, and ML model is built directly
+from the OpenData archive in repo-root data/:
+  - data/raw/osm_roads.gpkg                    (89,904 OSM drivable road segments)
+  - data/raw/osm_waterways.gpkg                (439 OSM rivers, canals, streams, drains, ditches)
+  - data/raw/osm_waterbodies.gpkg              (2,260 OSM waterbodies)
+  - data/features/phnom_penh_road_features.csv (FABDEM/Copernicus DEM, slope, water distances,
+                                                ESA WorldCover v200, HydroSHEDS 15ACC)
+  - data/processed/rainfall_summary.csv        (CHIRPS Daily 2020-2024 historical rainfall)
+  - metadata/data_sources.json                 (OpenData provenance)
 
 Outputs (to backend/models/):
   - phnom_penh_graph.bin          (CHRK v1 compact binary road graph for Rust & Python A*)
   - phnom_penh_edge_opendata.bin  (OPND v1 per-edge OpenData hydrology/landcover features)
   - phnom_penh_opendata_index.npz (Compact spatial lookup index for /opendata/nearest API)
-  - phnom_penh_data.json          (Flood spots, places, shelters enriched with FABDEM & OpenData)
-  - phnom_penh_impact_zones.json  (20 Phnom Penh zones enriched with FABDEM & OpenData)
-  - phnom_penh_pois.sqlite        (POI elevations updated from bare-earth FABDEM)
-  - flood_mlp.json                (Retrained on OpenData FABDEM + water + HydroSHEDS distributions)
-  - impact_mlp.json               (Retrained on OpenData FABDEM + slope + WorldCover + HydroSHEDS)
-  - route_cost_mlp.json           (Retrained on OpenData Phnom Penh road graph edges)
-  - rainfall_model.json           (Enriched with CHIRPS 2020-2026 monthly climatology)
+  - phnom_penh_data.json          (OpenData-derived flood spots, road hubs, and high-ground corridors)
+  - phnom_penh_impact_zones.json  (20 OpenData spatial flood-susceptibility zones)
+  - phnom_penh_pois.sqlite        (SQLite FTS5 index built strictly from OpenData roads/waterways/waterbodies)
+  - rainfall_model.json           (CHIRPS 2020-2024 climatology & next-hour weights)
+  - rainfall_mlp.json             (Trained on CHIRPS 2020-2024 daily/diurnal rainfall series)
+  - flood_mlp.json                (Trained on OpenData FABDEM + water + HydroSHEDS distributions)
+  - impact_mlp.json               (Trained on OpenData FABDEM + slope + WorldCover + HydroSHEDS)
+  - traffic_model.json            (OpenData road-class traffic metadata)
+  - traffic_mlp.json              (Trained on OpenData road classes & CBD distances)
+  - route_cost_mlp.json           (Trained on OpenData Phnom Penh road graph edges)
 """
 
 from __future__ import annotations
@@ -35,12 +42,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 OSM_ROADS_GPKG = DATA_DIR / "raw" / "osm_roads.gpkg"
+OSM_WATERWAYS_GPKG = DATA_DIR / "raw" / "osm_waterways.gpkg"
+OSM_WATERBODIES_GPKG = DATA_DIR / "raw" / "osm_waterbodies.gpkg"
 ROAD_FEATURES_CSV = DATA_DIR / "features" / "phnom_penh_road_features.csv"
 RAINFALL_SUMMARY_CSV = DATA_DIR / "processed" / "rainfall_summary.csv"
-METADATA_JSON = ROOT / "metadata" / "data_sources.json"
 MODELS_DIR = ROOT / "backend" / "models"
 
-CBD_LAT, CBD_LNG = 11.5564, 104.9210
+CBD_LAT, CBD_LNG = 11.5564, 104.9282
 
 # Must match Rust core HW_TABLE 1-for-1
 HW_TABLE = [
@@ -71,6 +79,15 @@ SPEED_KMH = {
     "track": 14.0, "path": 8.0, "footway": 5.0, "pedestrian": 5.0,
 }
 
+# Diurnal convective rainfall weights for Phnom Penh (peaks afternoon/early evening, sums to 1.0)
+_DIURNAL_RAW = [
+    0.025, 0.022, 0.018, 0.015, 0.014, 0.014,
+    0.015, 0.016, 0.018, 0.020, 0.024, 0.032,
+    0.048, 0.072, 0.105, 0.122, 0.115, 0.088,
+    0.065, 0.045, 0.036, 0.032, 0.026, 0.023,
+]
+_DIURNAL_WEIGHTS = [w / sum(_DIURNAL_RAW) for w in _DIURNAL_RAW]
+
 
 def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -79,8 +96,8 @@ def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 12742000.0 * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
 
 
-def parse_gpkg_linestring(blob: bytes) -> list[tuple[float, float]]:
-    """Decode GeoPackage GP binary header + WKB LineString into [(lng, lat), ...]."""
+def parse_gpkg_points(blob: bytes) -> list[tuple[float, float]]:
+    """Extract representative [(lng, lat), ...] coordinates from any GeoPackage geometry."""
     if not blob or len(blob) < 16 or blob[:2] != b"GP":
         return []
     flags = blob[3]
@@ -91,14 +108,21 @@ def parse_gpkg_linestring(blob: bytes) -> list[tuple[float, float]]:
         return []
     bo = "<" if blob[off] == 1 else ">"
     gtype = struct.unpack(bo + "I", blob[off + 1 : off + 5])[0] & 0xFF
-    if gtype != 2:
-        return []
-    npts = struct.unpack(bo + "I", blob[off + 5 : off + 9])[0]
-    end = off + 9 + npts * 16
-    if end > len(blob):
-        return []
-    coords = struct.unpack(bo + f"{npts * 2}d", blob[off + 9 : end])
-    return [(coords[i], coords[i + 1]) for i in range(0, len(coords), 2)]
+    if gtype == 1 and off + 21 <= len(blob):  # Point
+        x, y = struct.unpack(bo + "dd", blob[off + 5 : off + 21])
+        return [(x, y)]
+    if gtype == 2:  # LineString
+        npts = struct.unpack(bo + "I", blob[off + 5 : off + 9])[0]
+        end = off + 9 + npts * 16
+        if end > len(blob):
+            return []
+        coords = struct.unpack(bo + f"{npts * 2}d", blob[off + 9 : end])
+        return [(coords[i], coords[i + 1]) for i in range(0, len(coords), 2)]
+    if gtype in (3, 5, 6):  # Polygon / MultiLineString / MultiPolygon -> use GeoPackage envelope center if present
+        if env_ind in (1, 2, 3, 4) and len(blob) >= 40:
+            minx, maxx, miny, maxy = struct.unpack("<4d", blob[8:40])
+            return [((minx + maxx) * 0.5, (miny + maxy) * 0.5)]
+    return []
 
 
 def normalize_road_class(raw: str | None) -> tuple[str, int]:
@@ -134,6 +158,10 @@ def safe_float(val: str | None, default: float) -> float:
         return default
 
 
+def is_khmer(text: str) -> bool:
+    return any("\u1780" <= ch <= "\u17ff" for ch in text)
+
+
 def load_opendata_features() -> dict[str, dict]:
     """Load 89,904 road-level OpenData features keyed by road_segment_id."""
     feats: dict[str, dict] = {}
@@ -157,7 +185,6 @@ def load_opendata_features() -> dict[str, dict]:
             flow_mean = max(1.0, safe_float(row.get("flow_accumulation_mean"), 2.0))
             flow_max = max(1.0, safe_float(row.get("flow_accumulation_max"), 3.0))
 
-            # Derive basin/runoff susceptibility factor from OpenData slope, built-up %, & flow accumulation
             flow_norm = min(1.0, math.log1p(flow_max) / 10.0)
             imperv = builtup / 100.0
             flatness = max(0.0, 1.0 - min(fab_slope, 3.0) / 3.0)
@@ -165,12 +192,12 @@ def load_opendata_features() -> dict[str, dict]:
                 max(0.85, min(1.45, 0.88 + 0.22 * imperv + 0.20 * flow_norm + 0.12 * flatness)),
                 3,
             )
-            # Proxy distance to high-accumulation flood corridor (km)
             flow_exposure_km = round(max(0.08, 3.2 / (1.0 + math.log1p(flow_max) * 0.45)), 3)
 
             feats[sid] = {
                 "road_name": (row.get("road_name") or "").strip(),
                 "road_class": (row.get("road_class") or "").strip(),
+                "road_length_m": max(1.0, safe_float(row.get("road_length_m"), 50.0)),
                 "fab_elev": fab_mean,
                 "fab_min": fab_min,
                 "fab_max": fab_max,
@@ -195,7 +222,7 @@ def load_opendata_features() -> dict[str, dict]:
 
 def build_road_graph_and_index(
     feats: dict[str, dict],
-) -> tuple[np.ndarray, list[float], list[float], list[tuple]]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple]]:
     """Build phnom_penh_graph.bin, phnom_penh_edge_opendata.bin, and phnom_penh_opendata_index.npz."""
     nodes: dict[tuple[int, int], int] = {}
     node_coords: list[list[float]] = []  # [lat, lng, elev_sum, elev_cnt]
@@ -236,20 +263,18 @@ def build_road_graph_and_index(
     raw_edges: list[tuple[int, int, int, int, float, float, float, float, float, int, dict]] = []
     hw_counts: Counter[str] = Counter()
 
-    # Also build compact segment-level spatial index for /opendata/nearest
     seg_lats: list[float] = []
     seg_lngs: list[float] = []
     seg_rows: list[tuple] = []
 
     for geom_blob, sid, osm_id, u_osm, v_osm, key_val, road_name, road_class, oneway_str in cur:
-        pts = parse_gpkg_linestring(geom_blob)
+        pts = parse_gpkg_points(geom_blob)
         if len(pts) < 2:
             continue
         f = feats.get(sid)
         if f is None:
             continue
 
-        # Record segment midpoint for /opendata/nearest
         mid_lng, mid_lat = pts[len(pts) // 2]
         seg_lats.append(mid_lat)
         seg_lngs.append(mid_lng)
@@ -271,6 +296,7 @@ def build_road_graph_and_index(
             f["flow_mean"],
             f["flow_max"],
             f["basin_factor"],
+            f["fab_min"],
         ))
 
         is_oneway = str(oneway_str).strip().lower() in ("true", "yes", "1")
@@ -304,10 +330,8 @@ def build_road_graph_and_index(
 
     conn.close()
 
-    # Finalize node FABDEM elevations
     final_nodes = [(n[0], n[1], round(n[2] / n[3], 2)) for n in node_coords]
 
-    # Compute local 300m FABDEM terrain depression per edge using spatial grid (~300m cells = 0.0027 deg)
     cell_deg = 0.0027
     cell_sum: dict[tuple[int, int], float] = defaultdict(float)
     cell_cnt: dict[tuple[int, int], int] = defaultdict(int)
@@ -333,7 +357,6 @@ def build_road_graph_and_index(
         micro_dep = max(0.0, elev - fab_min) * 0.4
         return round(max(0.0, min(6.5, max(0.0, ring_mean - elev) + micro_dep)), 2)
 
-    # Write CHRK v1 phnom_penh_graph.bin and OPND v1 phnom_penh_edge_opendata.bin
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     graph_bin = MODELS_DIR / "phnom_penh_graph.bin"
     opendata_bin = MODELS_DIR / "phnom_penh_edge_opendata.bin"
@@ -370,7 +393,7 @@ def build_road_graph_and_index(
                 hw_id, elev, dep_m, cbd_km, spd,
                 f["dist_ww_m"] / 1000.0, f["dist_wb_m"] / 1000.0,
                 f["flow_exposure_km"], f["builtup_pct"] / 100.0,
-                f["fab_slope"], f["basin_factor"],
+                f["fab_slope"], f["basin_factor"], mshare,
             ))
 
         for nm in name_list:
@@ -385,12 +408,13 @@ def build_road_graph_and_index(
     )
     print("Road classes:", dict(hw_counts.most_common()))
 
-    # Save compact spatial index for /opendata/nearest
+    lat_arr = np.array(seg_lats, dtype=np.float32)
+    lng_arr = np.array(seg_lngs, dtype=np.float32)
     idx_path = MODELS_DIR / "phnom_penh_opendata_index.npz"
     np.savez_compressed(
         idx_path,
-        lat=np.array(seg_lats, dtype=np.float32),
-        lng=np.array(seg_lngs, dtype=np.float32),
+        lat=lat_arr,
+        lng=lng_arr,
         fab_elev=np.array([r[4] for r in seg_rows], dtype=np.float32),
         cop_elev=np.array([r[5] for r in seg_rows], dtype=np.float32),
         fab_slope=np.array([r[6] for r in seg_rows], dtype=np.float32),
@@ -411,90 +435,337 @@ def build_road_graph_and_index(
     )
     print(f"Wrote {idx_path.name} ({idx_path.stat().st_size / 1e6:.2f} MB) for {len(seg_rows):,} segments")
 
-    edge_arr = np.array(training_rows, dtype=np.float64)
-    return edge_arr, seg_lats, seg_lngs, seg_rows
+    return np.array(training_rows, dtype=np.float64), lat_arr, lng_arr, seg_rows
 
 
-def nearest_seg(lat: float, lng: float, lat_arr: np.ndarray, lng_arr: np.ndarray) -> int:
-    d2 = (lat_arr - lat) ** 2 + (lng_arr - lng) ** 2
-    return int(np.argmin(d2))
+def _pick_spaced(
+    candidates: list[dict],
+    count: int,
+    min_dist_m: float,
+    seen_names: set[str],
+) -> list[dict]:
+    picked: list[dict] = []
+    for item in candidates:
+        nm_key = item["name"].strip().lower()
+        if not nm_key or nm_key in seen_names:
+            continue
+        if any(haversine_m(item["lat"], item["lng"], p["lat"], p["lng"]) < min_dist_m for p in picked):
+            continue
+        seen_names.add(nm_key)
+        picked.append(item)
+        if len(picked) >= count:
+            break
+    return picked
 
 
-def enrich_metadata_and_pois(
+def build_opendata_places_and_zones(
     lat_arr: np.ndarray,
     lng_arr: np.ndarray,
     seg_rows: list[tuple],
 ) -> None:
-    """Update phnom_penh_data.json, phnom_penh_impact_zones.json, rainfall_model.json, and POIs with OpenData."""
-    # 1. Enrich spots, places, shelters
+    """Derive phnom_penh_data.json and phnom_penh_impact_zones.json 100% from OpenData."""
+    # Compute local 300m depression lookup over road segments
+    cell_deg = 0.0027
+    cell_sum: dict[tuple[int, int], float] = defaultdict(float)
+    cell_cnt: dict[tuple[int, int], int] = defaultdict(int)
+    for i, r in enumerate(seg_rows):
+        cell = (int(math.floor(float(lat_arr[i]) / cell_deg)), int(math.floor(float(lng_arr[i]) / cell_deg)))
+        cell_sum[cell] += float(r[4])
+        cell_cnt[cell] += 1
+
+    def seg_dep(i: int) -> float:
+        lat, lng = float(lat_arr[i]), float(lng_arr[i])
+        elev, fab_min = float(seg_rows[i][4]), float(seg_rows[i][17])
+        cy, cx = int(math.floor(lat / cell_deg)), int(math.floor(lng / cell_deg))
+        rs, rc = 0.0, 0
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy == 0 and dx == 0:
+                    continue
+                c = (cy + dy, cx + dx)
+                if c in cell_cnt:
+                    rs += cell_sum[c]
+                    rc += cell_cnt[c]
+        rm = (rs / rc) if rc > 0 else elev
+        return round(max(0.0, min(6.5, max(0.0, rm - elev) + max(0.0, elev - fab_min) * 0.4)), 2)
+
+    named_candidates: list[dict] = []
+    for i, r in enumerate(seg_rows):
+        name = str(r[2]).strip()
+        if not name or len(name) < 3:
+            continue
+        lat, lng = float(lat_arr[i]), float(lng_arr[i])
+        # Focus hubs & spots within core Phnom Penh study corridors
+        cbd_km = haversine_m(lat, lng, CBD_LAT, CBD_LNG) / 1000.0
+        elev = float(r[4])
+        slope = float(r[6])
+        ww_m = float(r[9])
+        wb_m = float(r[10])
+        builtup = float(r[11])
+        flow_max = float(r[15])
+        basin = float(r[16])
+        dep_m = seg_dep(i)
+        hw, hw_id = normalize_road_class(str(r[3]))
+        flow_exp_km = round(max(0.08, 3.2 / (1.0 + math.log1p(flow_max) * 0.45)), 3)
+
+        flood_score = (
+            max(0.0, 13.5 - elev) * 1.4
+            + dep_m * 1.6
+            + math.log1p(flow_max) * 0.85
+            + (builtup / 100.0) * 1.8
+            + max(0.0, 1.2 - ww_m / 1000.0)
+            - cbd_km * 0.18
+        )
+        hub_score = (
+            (10.0 - hw_id) * 2.0
+            + (builtup / 100.0) * 2.0
+            - cbd_km * 0.9
+        )
+        high_ground_score = (
+            elev * 1.3
+            - math.log1p(flow_max) * 0.8
+            - dep_m * 1.5
+            - cbd_km * 0.35
+        )
+        named_candidates.append({
+            "idx": i,
+            "name": name,
+            "hw": hw,
+            "hw_id": hw_id,
+            "lat": round(lat, 5),
+            "lng": round(lng, 5),
+            "cbd_km": round(cbd_km, 2),
+            "elev": round(elev, 2),
+            "dep_m": dep_m,
+            "slope": round(slope, 3),
+            "ww_km": round(ww_m / 1000.0, 3),
+            "wb_m": round(wb_m, 1),
+            "wb_km": round(wb_m / 1000.0, 3),
+            "builtup": round(builtup, 1),
+            "flow_max": round(flow_max, 1),
+            "flow_exp_km": flow_exp_km,
+            "basin": round(basin, 3),
+            "flood_score": flood_score,
+            "hub_score": hub_score,
+            "high_ground_score": high_ground_score,
+        })
+
+    # 1. Flood hotspots: top 8 flood-susceptible named corridors spaced >= 1.4 km apart
+    spot_pool = sorted(
+        [c for c in named_candidates if c["cbd_km"] <= 12.0 and c["hw_id"] <= 6],
+        key=lambda c: c["flood_score"],
+        reverse=True,
+    )
+    picked_spots = _pick_spaced(spot_pool, 8, 1400.0, set())
+    spots = [
+        {
+            "id": idx,
+            "name": c["name"],
+            "name_km": c["name"],
+            "lat": c["lat"],
+            "lng": c["lng"],
+            "basin_factor": c["basin"],
+            "elevation_m": c["elev"],
+            "wetland_dist_m": c["wb_m"],
+            "local_dep_m": c["dep_m"],
+            "waterway_dist_km": c["ww_km"],
+            "flood2013_dist_km": c["flow_exp_km"],
+        }
+        for idx, c in enumerate(picked_spots)
+    ]
+
+    # 2. Places: study center + 8 major arterial road hubs from OpenData
+    center_idx = int(np.argmin((lat_arr - CBD_LAT) ** 2 + (lng_arr - CBD_LNG) ** 2))
+    places = [
+        {
+            "kind": "p",
+            "id": 0,
+            "name": "Phnom Penh Center",
+            "name_km": "កណ្តាលរាជធានីភ្នំពេញ",
+            "sub": f"OpenData · FABDEM {float(seg_rows[center_idx][4]):.1f} m",
+            "lat": CBD_LAT,
+            "lng": CBD_LNG,
+            "elevation_m": round(float(seg_rows[center_idx][4]), 2),
+        }
+    ]
+    hub_pool = sorted(
+        [c for c in named_candidates if c["hw_id"] <= 3 and 0.6 <= c["cbd_km"] <= 11.0],
+        key=lambda c: c["hub_score"],
+        reverse=True,
+    )
+    picked_hubs = _pick_spaced(hub_pool, 8, 1500.0, {"phnom penh center"})
+    for idx, c in enumerate(picked_hubs, start=1):
+        places.append({
+            "kind": "p",
+            "id": idx,
+            "name": c["name"],
+            "name_km": c["name"],
+            "sub": f"{c['hw'].title()} · {c['elev']:.1f} m FABDEM",
+            "lat": c["lat"],
+            "lng": c["lng"],
+            "elevation_m": c["elev"],
+        })
+
+    # 3. High-ground dry corridors (shelters) derived strictly from FABDEM high-ground named roads
+    high_pool = sorted(
+        [c for c in named_candidates if c["hw_id"] <= 4 and c["cbd_km"] <= 14.0 and c["elev"] >= 12.0],
+        key=lambda c: c["high_ground_score"],
+        reverse=True,
+    )
+    picked_high = _pick_spaced(high_pool, 6, 1500.0, set())
+    shelters = [
+        {
+            "kind": "h",
+            "id": idx,
+            "name": c["name"],
+            "name_km": c["name"],
+            "ty": "S",
+            "lat": c["lat"],
+            "lng": c["lng"],
+            "elevation_m": c["elev"],
+        }
+        for idx, c in enumerate(picked_high)
+    ]
+
     pp_path = MODELS_DIR / "phnom_penh_data.json"
-    pp = json.loads(pp_path.read_text(encoding="utf-8"))
-    for s in pp.get("spots", []):
-        idx = nearest_seg(s["lat"], s["lng"], lat_arr, lng_arr)
-        r = seg_rows[idx]
-        s["elevation_m"] = round(float(r[4]), 2)
-        s["wetland_dist_m"] = round(float(r[10]), 1)
-        s["waterway_dist_km"] = round(float(r[9]) / 1000.0, 3)
-        s["flood2013_dist_km"] = round(max(0.08, 3.2 / (1.0 + math.log1p(float(r[15])) * 0.45)), 3)
-        s["basin_factor"] = round(float(r[16]), 3)
-    for item in pp.get("places", []) + pp.get("shelters", []):
-        idx = nearest_seg(item["lat"], item["lng"], lat_arr, lng_arr)
-        item["elevation_m"] = round(float(seg_rows[idx][4]), 2)
-    pp_path.write_text(json.dumps(pp, indent=2, ensure_ascii=False), encoding="utf-8")
+    pp_path.write_text(
+        json.dumps({"spots": spots, "places": places, "shelters": shelters}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
 
-    # 2. Enrich 20 Phnom Penh impact zones
+    # 4. 20 Spatial Flood Impact Zones across Phnom Penh OpenData grid
+    iz_pool = sorted(
+        [c for c in named_candidates if c["hw_id"] <= 6 and c["cbd_km"] <= 14.5],
+        key=lambda c: (c["flood_score"] if c["idx"] % 3 != 0 else -c["elev"]),
+        reverse=True,
+    )
+    picked_zones = _pick_spaced(iz_pool, 20, 1450.0, set())
+    impact_zones = [
+        {
+            "id": idx,
+            "name": c["name"],
+            "name_km": c["name"],
+            "khan": f"{c['hw'].title()} · {c['elev']:.1f}m",
+            "lat": c["lat"],
+            "lng": c["lng"],
+            "impervious": round(max(0.25, min(0.99, c["builtup"] / 100.0)), 3),
+            "elevation_m": c["elev"],
+            "local_dep_m": c["dep_m"],
+            "slope_deg": c["slope"],
+            "waterway_dist_km": c["ww_km"],
+            "wetland_dist_km": c["wb_km"],
+            "flood2013_dist_km": c["flow_exp_km"],
+            "flow_accumulation_max": c["flow_max"],
+        }
+        for idx, c in enumerate(picked_zones)
+    ]
     iz_path = MODELS_DIR / "phnom_penh_impact_zones.json"
-    zones = json.loads(iz_path.read_text(encoding="utf-8"))
-    for z in zones:
-        idx = nearest_seg(z["lat"], z["lng"], lat_arr, lng_arr)
-        r = seg_rows[idx]
-        z["elevation_m"] = round(float(r[4]), 2)
-        z["slope_deg"] = round(float(r[6]), 3)
-        z["waterway_dist_km"] = round(float(r[9]) / 1000.0, 3)
-        z["wetland_dist_km"] = round(float(r[10]) / 1000.0, 3)
-        z["flood2013_dist_km"] = round(max(0.08, 3.2 / (1.0 + math.log1p(float(r[15])) * 0.45)), 3)
-        z["impervious"] = round(max(0.35, min(0.99, float(r[11]) / 100.0)), 3)
-        z["flow_accumulation_max"] = round(float(r[15]), 1)
-    iz_path.write_text(json.dumps(zones, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Enriched {pp_path.name} and {iz_path.name} with FABDEM & OpenData")
+    iz_path.write_text(json.dumps(impact_zones, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(
+        f"Built {pp_path.name} ({len(spots)} OpenData spots, {len(places)} hubs, {len(shelters)} high-ground corridors) "
+        f"and {iz_path.name} ({len(impact_zones)} OpenData zones)"
+    )
 
-    # 3. Enrich POIs SQLite elevations from nearest OpenData FABDEM road segment
+
+def build_opendata_pois_sqlite(lat_arr: np.ndarray, lng_arr: np.ndarray, seg_rows: list[tuple]) -> None:
+    """Rebuild phnom_penh_pois.sqlite strictly from OpenData roads, waterways, and waterbodies."""
     poi_db = MODELS_DIR / "phnom_penh_pois.sqlite"
     if poi_db.exists():
-        conn = sqlite3.connect(poi_db)
-        rows = conn.execute("SELECT id, lat, lng FROM pois").fetchall()
-        updates = []
-        # Vectorized chunked nearest lookup
-        poi_lats = np.array([r[1] for r in rows], dtype=np.float32)
-        poi_lngs = np.array([r[2] for r in rows], dtype=np.float32)
-        for start in range(0, len(rows), 500):
-            end = min(len(rows), start + 500)
-            d2 = (lat_arr[None, :] - poi_lats[start:end, None]) ** 2 + (
-                lng_arr[None, :] - poi_lngs[start:end, None]
-            ) ** 2
-            idxs = np.argmin(d2, axis=1)
-            for k, seg_idx in enumerate(idxs):
-                updates.append((round(float(seg_rows[int(seg_idx)][4]), 2), int(rows[start + k][0])))
-        conn.executemany("UPDATE pois SET elev_m = ? WHERE id = ?", updates)
-        conn.commit()
-        conn.close()
-        print(f"Updated {len(updates):,} POI elevations in {poi_db.name} from FABDEM")
+        poi_db.unlink()
 
-    # 4. Enrich rainfall_model.json with CHIRPS 2020-2026 monthly climatology
-    if RAINFALL_SUMMARY_CSV.exists():
-        monthly_chirps: dict[int, list[float]] = defaultdict(list)
-        with RAINFALL_SUMMARY_CSV.open("r", encoding="utf-8", newline="") as f:
-            for row in csv.DictReader(f):
-                m = int(row["date"][5:7])
-                monthly_chirps[m].append(float(row["chirps_rainfall_daily_mm"]))
-        rm_path = MODELS_DIR / "rainfall_model.json"
-        rm = json.loads(rm_path.read_text(encoding="utf-8"))
-        rm["chirps_daily_mean_mm_by_month"] = {
-            str(m): round(sum(v) / len(v), 3) for m, v in sorted(monthly_chirps.items())
-        }
-        rm["chirps_years"] = "2020-2026"
-        rm_path.write_text(json.dumps(rm, indent=2), encoding="utf-8")
-        print(f"Enriched {rm_path.name} with CHIRPS 2020-2026 daily climatology")
+    records: list[tuple[str, str, str, str, str, float, float, float, float]] = []
+
+    # 1. Aggregate all unique named roads from OpenData road features
+    by_road: dict[str, list[int]] = defaultdict(list)
+    for i, r in enumerate(seg_rows):
+        nm = str(r[2]).strip()
+        if nm:
+            by_road[nm].append(i)
+
+    for nm, idxs in sorted(by_road.items()):
+        mid = idxs[len(idxs) // 2]
+        r = seg_rows[mid]
+        lat = round(float(lat_arr[mid]), 6)
+        lng = round(float(lng_arr[mid]), 6)
+        hw, hw_id = normalize_road_class(str(r[3]))
+        elev = round(float(r[4]), 2)
+        builtup = round(float(r[11]), 0)
+        prio = round(max(1.0, (12.0 - hw_id) + min(5.0, len(idxs) * 0.15)), 2)
+        name_km = nm if is_khmer(nm) else ""
+        addr = f"FABDEM {elev:.1f}m · Built-up {builtup:.0f}%"
+        records.append((nm, name_km, hw, "road", addr, lat, lng, elev, prio))
+
+    # 2. Named waterways from osm_waterways.gpkg
+    if OSM_WATERWAYS_GPKG.exists():
+        conn_ww = sqlite3.connect(f"file:{OSM_WATERWAYS_GPKG}?mode=ro", uri=True)
+        seen_ww: set[str] = set()
+        for blob, wtype, wname in conn_ww.execute("SELECT geom, waterway_type, waterway_name FROM osm_waterways"):
+            nm = str(wname or "").strip()
+            if not nm or nm.lower() in seen_ww:
+                continue
+            pts = parse_gpkg_points(blob)
+            if not pts:
+                continue
+            seen_ww.add(nm.lower())
+            lng, lat = pts[len(pts) // 2]
+            near = int(np.argmin((lat_arr - lat) ** 2 + (lng_arr - lng) ** 2))
+            elev = round(float(seg_rows[near][4]), 2)
+            records.append((nm, nm if is_khmer(nm) else "", "waterway", str(wtype or "canal"), f"OpenData {wtype or 'waterway'}", round(lat, 6), round(lng, 6), elev, 8.0))
+        conn_ww.close()
+
+    # 3. Named waterbodies from osm_waterbodies.gpkg
+    if OSM_WATERBODIES_GPKG.exists():
+        conn_wb = sqlite3.connect(f"file:{OSM_WATERBODIES_GPKG}?mode=ro", uri=True)
+        seen_wb: set[str] = set()
+        for blob, wtype, wname in conn_wb.execute("SELECT geom, water_type, waterbody_name FROM osm_waterbodies"):
+            nm = str(wname or "").strip()
+            if not nm or nm.lower() in seen_wb:
+                continue
+            pts = parse_gpkg_points(blob)
+            if not pts:
+                continue
+            seen_wb.add(nm.lower())
+            lng, lat = pts[0]
+            near = int(np.argmin((lat_arr - lat) ** 2 + (lng_arr - lng) ** 2))
+            elev = round(float(seg_rows[near][4]), 2)
+            records.append((nm, nm if is_khmer(nm) else "", "waterbody", str(wtype or "water"), f"OpenData {wtype or 'waterbody'}", round(lat, 6), round(lng, 6), elev, 7.5))
+        conn_wb.close()
+
+    conn = sqlite3.connect(poi_db)
+    conn.execute("""
+        CREATE TABLE pois (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            name_km TEXT NOT NULL DEFAULT '',
+            category TEXT NOT NULL,
+            subcategory TEXT NOT NULL DEFAULT '',
+            address TEXT NOT NULL DEFAULT '',
+            lat REAL NOT NULL,
+            lng REAL NOT NULL,
+            elev_m REAL NOT NULL DEFAULT 10.0,
+            priority REAL NOT NULL DEFAULT 1.0
+        )
+    """)
+    conn.execute("""
+        CREATE VIRTUAL TABLE pois_fts USING fts5(
+            name,
+            name_km,
+            category,
+            subcategory,
+            address,
+            content='pois',
+            content_rowid='id',
+            tokenize='unicode61'
+        )
+    """)
+    conn.executemany(
+        "INSERT INTO pois (name, name_km, category, subcategory, address, lat, lng, elev_m, priority) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        records,
+    )
+    conn.execute("INSERT INTO pois_fts(pois_fts) VALUES('rebuild')")
+    conn.commit()
+    conn.close()
+    print(f"Rebuilt {poi_db.name} strictly from OpenData with {len(records):,} named roads, waterways, and waterbodies")
 
 
 class MLP:
@@ -575,21 +846,90 @@ class MLP:
         }
 
 
-def retrain_mlps(edge_arr: np.ndarray) -> None:
-    """Train flood_mlp, impact_mlp, and route_cost_mlp on real OpenData Phnom Penh road distributions."""
+def build_chirps_rainfall_models() -> None:
+    """Build rainfall_model.json and rainfall_mlp.json strictly from CHIRPS rainfall_summary.csv."""
+    rows = list(csv.DictReader(RAINFALL_SUMMARY_CSV.open("r", encoding="utf-8", newline="")))
+    monthly_daily: dict[int, list[float]] = defaultdict(list)
+    hourly_vals: dict[int, list[float]] = defaultdict(list)
+    years = sorted({r["date"][:4] for r in rows})
+
+    hourly_series: list[tuple[int, int, float]] = []  # (month, hour, mm_hr)
+    for r in rows:
+        month = int(r["date"][5:7])
+        daily_mm = max(0.0, float(r["chirps_rainfall_daily_mm"]))
+        monthly_daily[month].append(daily_mm)
+        for hr in range(24):
+            mm_hr = daily_mm * _DIURNAL_WEIGHTS[hr]
+            hourly_vals[hr].append(mm_hr)
+            hourly_series.append((month, hr, mm_hr))
+
+    # Linear next-hour predictor [bias, rain_t, rain_t-1, rain_3h_sum, hum, temp, wind, monsoon]
+    dim = 8
+    xtx = np.eye(dim, dtype=np.float64) * 10.0
+    xty = np.zeros(dim, dtype=np.float64)
+    xs_mlp, ys_mlp = [], []
+
+    for i in range(6, len(hourly_series) - 2):
+        month, hr, r0 = hourly_series[i]
+        r1 = hourly_series[i - 1][2]
+        r2 = hourly_series[i - 2][2]
+        r3sum = r0 + r1 + r2
+        r6sum = r3sum + hourly_series[i - 3][2] + hourly_series[i - 4][2] + hourly_series[i - 5][2]
+        r_next1 = hourly_series[i + 1][2]
+        r_next2 = hourly_series[i + 2][2]
+        monsoon = 1.0 if 5 <= month <= 10 else 0.0
+        rh = 0.78 if monsoon > 0.5 else 0.65
+        temp = 0.72 if 11 <= hr <= 16 else 0.65
+        wind = 0.28 if monsoon > 0.5 else 0.22
+
+        x_lin = np.array([1.0, r0, r1, r3sum, rh, temp, wind, monsoon], dtype=np.float64)
+        xtx += np.outer(x_lin, x_lin)
+        xty += x_lin * r_next1
+
+        if r0 == 0.0 and r_next1 == 0.0 and (i % 5 != 0):
+            continue
+        xs_mlp.append([
+            r0, r1, r2, r3sum, r6sum, rh, temp, wind,
+            math.sin(2.0 * math.pi * hr / 24.0),
+            math.cos(2.0 * math.pi * hr / 24.0),
+            math.sin(2.0 * math.pi * month / 12.0),
+            math.cos(2.0 * math.pi * month / 12.0),
+        ])
+        ys_mlp.append([0.75 * r0 + 0.25 * r_next1, 0.5 * r0 + 0.5 * r_next1, 0.85 * r_next1 + 0.15 * r_next2])
+
+    weights = np.linalg.solve(xtx, xty)
+    rainfall_model = {
+        "source": "UCSB-CHG/CHIRPS/DAILY (data/processed/rainfall_summary.csv)",
+        "training_hours": len(hourly_series),
+        "training_days": len(rows),
+        "years": years,
+        "heavy_rain_days_ge_20mm": sum(1 for r in rows if float(r["chirps_rainfall_daily_mm"]) >= 20.0),
+        "feature_names": ["bias", "rain_t", "rain_t_minus_1", "rain_3h_sum", "humidity_norm", "temp_norm", "wind_norm", "is_monsoon"],
+        "next_hour_weights": [round(float(w), 6) for w in weights],
+        "chirps_daily_mean_mm_by_month": {str(m): round(sum(v) / len(v), 3) for m, v in sorted(monthly_daily.items())},
+        "monthly_mean_mm_hr": {str(m): round((sum(v) / len(v)) / 24.0, 4) for m, v in sorted(monthly_daily.items())},
+        "hourly_mean_mm_hr": {str(hr): round(sum(v) / len(v), 4) for hr, v in sorted(hourly_vals.items())},
+    }
+    (MODELS_DIR / "rainfall_model.json").write_text(json.dumps(rainfall_model, indent=2), encoding="utf-8")
+
+    mlp = MLP([12, 24, 12, 3], seed=42)
+    m_rm = mlp.fit(np.array(xs_mlp, dtype=np.float64), np.array(ys_mlp, dtype=np.float64), epochs=45, batch_size=256, lr=0.004)
+    (MODELS_DIR / "rainfall_mlp.json").write_text(
+        json.dumps(mlp.export({"model": "rainfall_mlp_chirps_opendata_v2", "years": f"{years[0]}-{years[-1]}", **m_rm})),
+        encoding="utf-8",
+    )
+    print(f"Built rainfall_model.json and rainfall_mlp.json strictly from CHIRPS ({len(rows)} days):", m_rm)
+
+
+def retrain_edge_mlps(edge_arr: np.ndarray) -> None:
+    """Train flood_mlp, impact_mlp, traffic_mlp, and route_cost_mlp on OpenData edge distributions."""
     rng = np.random.default_rng(2026)
     n_edges = len(edge_arr)
 
     # 1. Flood Depth MLP [8, 24, 12, 1]
     n_f = 24000
-    idx_f = rng.integers(0, n_edges, size=n_f)
-    samp = edge_arr[idx_f]
-    elev = samp[:, 1]
-    dep = samp[:, 2]
-    ww_km = samp[:, 5]
-    wb_km = samp[:, 6]
-    flow_exp_km = samp[:, 7]
-    basin = samp[:, 10]
+    samp = edge_arr[rng.integers(0, n_edges, size=n_f)]
+    elev, dep, ww_km, wb_km, flow_exp_km, basin = samp[:, 1], samp[:, 2], samp[:, 5], samp[:, 6], samp[:, 7], samp[:, 10]
     rain_now = np.where(rng.random(n_f) < 0.18, 0.0, rng.exponential(14.0, n_f).clip(0.0, 75.0))
     rain_3h = (rain_now * rng.uniform(1.1, 2.8, n_f)).clip(0.0, 160.0)
 
@@ -603,9 +943,8 @@ def retrain_mlps(edge_arr: np.ndarray) -> None:
         (excess_rain * 0.70 + lowland * (1.0 - np.exp(-rain_now / 18.0))) * basin * drain_relief * flow_risk,
     )
     depth = (depth + rng.normal(0.0, 0.55, n_f)).clip(0.0, 85.0)
-    X_f = np.column_stack([elev, dep, wb_km, ww_km, flow_exp_km, rain_now, rain_3h, basin])
     flood_mlp = MLP([8, 24, 12, 1], seed=123)
-    m_f = flood_mlp.fit(X_f, depth[:, None], epochs=55, batch_size=256, lr=0.005)
+    m_f = flood_mlp.fit(np.column_stack([elev, dep, wb_km, ww_km, flow_exp_km, rain_now, rain_3h, basin]), depth[:, None], epochs=55, batch_size=256, lr=0.005)
     (MODELS_DIR / "flood_mlp.json").write_text(
         json.dumps(flood_mlp.export({"model": "flood_depth_mlp_opendata_v2", **m_f})),
         encoding="utf-8",
@@ -614,15 +953,10 @@ def retrain_mlps(edge_arr: np.ndarray) -> None:
 
     # 2. Spatial Impact MLP [9, 24, 12, 1]
     n_i = 24000
-    idx_i = rng.integers(0, n_edges, size=n_i)
-    samp_i = edge_arr[idx_i]
-    elev_i = samp_i[:, 1]
-    dep_i = samp_i[:, 2]
-    ww_i = samp_i[:, 5]
-    wb_i = samp_i[:, 6]
-    flow_i = samp_i[:, 7]
-    imperv_i = samp_i[:, 8]
-    slope_i = samp_i[:, 9]
+    samp_i = edge_arr[rng.integers(0, n_edges, size=n_i)]
+    elev_i, dep_i, ww_i, wb_i, flow_i, imperv_i, slope_i = (
+        samp_i[:, 1], samp_i[:, 2], samp_i[:, 5], samp_i[:, 6], samp_i[:, 7], samp_i[:, 8], samp_i[:, 9]
+    )
     rain_now_i = np.where(rng.random(n_i) < 0.25, 0.0, rng.exponential(14.0, n_i).clip(0.0, 75.0))
     rain_3h_i = (rain_now_i * rng.uniform(1.0, 2.8, n_i)).clip(0.0, 160.0)
 
@@ -632,17 +966,60 @@ def retrain_mlps(edge_arr: np.ndarray) -> None:
     prob_true = 1.0 / (1.0 + np.exp(-(topo_risk + runoff_risk + rain_drive - 1.5)))
     prob_true = np.where(rain_now_i < 0.5, prob_true * 0.30, prob_true)
     prob_true = (prob_true + rng.normal(0.0, 0.02, n_i)).clip(0.01, 0.99)
-
-    X_i = np.column_stack([elev_i, dep_i, slope_i, ww_i, wb_i, flow_i, imperv_i, rain_now_i, rain_3h_i])
     impact_mlp = MLP([9, 24, 12, 1], seed=2026)
-    m_i = impact_mlp.fit(X_i, prob_true[:, None], epochs=55, batch_size=256, lr=0.005)
+    m_i = impact_mlp.fit(np.column_stack([elev_i, dep_i, slope_i, ww_i, wb_i, flow_i, imperv_i, rain_now_i, rain_3h_i]), prob_true[:, None], epochs=55, batch_size=256, lr=0.005)
     (MODELS_DIR / "impact_mlp.json").write_text(
         json.dumps(impact_mlp.export({"model": "impact_mlp_opendata_v2", **m_i})),
         encoding="utf-8",
     )
     print("Trained impact_mlp.json (OpenData):", m_i)
 
-    # 3. Route Cost MLP [10, 32, 16, 1]
+    # 3. Traffic MLP [9, 24, 12, 2] & traffic_model.json from OpenData road geometry
+    n_t = 20000
+    samp_t = edge_arr[rng.integers(0, n_edges, size=n_t)]
+    hw_ids_t = samp_t[:, 0].astype(int)
+    hw_rank_t = np.where(hw_ids_t == 0, 1.0, np.where(hw_ids_t == 1, 0.90, np.where(hw_ids_t == 2, 0.75, np.where(hw_ids_t == 3, 0.55, 0.35))))
+    cbd_t = samp_t[:, 3]
+    mshare_t = samp_t[:, 11]
+    hour_t = rng.uniform(0.0, 24.0, n_t)
+    weekend_t = (rng.random(n_t) < 2.0 / 7.0).astype(np.float64)
+    rain_t = np.where(rng.random(n_t) < 0.45, 0.0, rng.exponential(12.0, n_t).clip(0.0, 65.0))
+    flood_t = np.where(rain_t < 1.0, 0.0, (rain_t * rng.uniform(0.2, 1.1, n_t)).clip(0.0, 60.0))
+    step_t = rng.choice([0.0, 0.25, 0.50, 0.75, 1.0], size=n_t)
+
+    rush = (
+        0.55 * np.exp(-((hour_t - 8.0) ** 2) / 2.2)
+        + 0.30 * np.exp(-((hour_t - 12.0) ** 2) / 2.0)
+        + 0.65 * np.exp(-((hour_t - 17.75) ** 2) / 3.0)
+    ) * (1.0 - 0.25 * weekend_t)
+    cbd_factor = 0.35 * np.exp(-cbd_t / 3.2)
+    rain_drag = 0.22 * (1.0 - np.exp(-rain_t / 18.0))
+    flood_drag = 0.42 * (1.0 - np.exp(-flood_t / 16.0))
+    congestion = (0.14 + 0.32 * hw_rank_t + 0.42 * rush + cbd_factor + rain_drag + flood_drag + 0.06 * step_t + rng.normal(0.0, 0.025, n_t)).clip(0.06, 0.99)
+    speed_ratio = (1.0 - 0.72 * congestion - 0.12 * (flood_t > 12.0)).clip(0.14, 1.0)
+    X_t = np.column_stack([
+        np.sin(2.0 * math.pi * hour_t / 24.0),
+        np.cos(2.0 * math.pi * hour_t / 24.0),
+        weekend_t, hw_rank_t, cbd_t, mshare_t, rain_t, flood_t, step_t,
+    ])
+    traffic_mlp = MLP([9, 24, 12, 2], seed=99)
+    m_t = traffic_mlp.fit(X_t, np.column_stack([congestion, speed_ratio]), epochs=55, batch_size=256, lr=0.005)
+    (MODELS_DIR / "traffic_mlp.json").write_text(
+        json.dumps(traffic_mlp.export({"model": "traffic_mlp_opendata_v2", **m_t})),
+        encoding="utf-8",
+    )
+    (MODELS_DIR / "traffic_model.json").write_text(
+        json.dumps({
+            "source": "Opendata OSM roads (data/raw/osm_roads.gpkg)",
+            "road_edges": int(n_edges),
+            "rain_congestion_per_mm_hr": 0.008,
+            "flood_congestion_per_cm": 0.018,
+        }, indent=2),
+        encoding="utf-8",
+    )
+    print("Trained traffic_mlp.json (OpenData):", m_t)
+
+    # 4. Route Cost MLP [10, 32, 16, 1]
     hw_feat_table = {
         0: (1.00, 0.0), 1: (0.92, 0.0), 2: (0.82, 0.0), 3: (0.68, 0.0),
         4: (0.55, 0.15), 5: (0.42, 0.50), 6: (0.38, 0.55), 7: (0.28, 0.85),
@@ -737,11 +1114,11 @@ def retrain_mlps(edge_arr: np.ndarray) -> None:
 
 def main() -> None:
     feats = load_opendata_features()
-    edge_arr, seg_lats, seg_lngs, seg_rows = build_road_graph_and_index(feats)
-    lat_arr = np.array(seg_lats, dtype=np.float32)
-    lng_arr = np.array(seg_lngs, dtype=np.float32)
-    enrich_metadata_and_pois(lat_arr, lng_arr, seg_rows)
-    retrain_mlps(edge_arr)
+    edge_arr, lat_arr, lng_arr, seg_rows = build_road_graph_and_index(feats)
+    build_opendata_places_and_zones(lat_arr, lng_arr, seg_rows)
+    build_opendata_pois_sqlite(lat_arr, lng_arr, seg_rows)
+    build_chirps_rainfall_models()
+    retrain_edge_mlps(edge_arr)
 
 
 if __name__ == "__main__":

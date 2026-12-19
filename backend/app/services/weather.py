@@ -23,7 +23,7 @@ def fallback_nowcast(hourly_mean_mm_hr: dict[str, float]) -> dict:
         "mm_per_hr": clim,
         "steps_mm_per_hr": [clim, clim, clim, clim, clim],
         "model_next_hour_mm_hr": clim,
-        "source": "climatology-2015-2026-fallback",
+        "source": "chirps-2020-2024-opendata-fallback",
         "wind_speed_kmh": 9.0,
         "wind_direction_deg": 210.0,
         "cloud_cover_pct": 45.0,

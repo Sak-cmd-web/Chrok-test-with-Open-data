@@ -8,42 +8,26 @@ import type { AppState, Lang, Ref, Shelter } from '../../../types';
 import { useLocale } from '../ViewContext';
 import { PlaceRow } from './PlaceRow';
 
-const ALL_PLACE_AND_SHELTER_REFS: Ref[] = [
-  ...places.map((_, i): Ref => ({ kind: 'p', i })).filter((ref) => ref.i > 0),
-  ...shelters.map((_, i): Ref => ({ kind: 'h', i })),
-];
-
-const ALL_SEARCH_REFS: Ref[] = [
-  ...ALL_PLACE_AND_SHELTER_REFS,
-  ...spots.map((_, i): Ref => ({ kind: 's', i })),
-];
-
-const RECENT_REFS: Ref[] = [1, 2, 3, 4, 5, 6].map((i) => ({ kind: 'p', i }));
-
 const QUICK_CATEGORIES: { id: string; en: string; km: string }[] = [
-  { id: 'restaurant', en: 'Restaurants', km: 'ភោជនីយដ្ឋាន' },
-  { id: 'cafe', en: 'Cafes', km: 'កាហ្វេ' },
-  { id: 'store', en: 'Stores', km: 'ហាងទំនិញ' },
-  { id: 'market', en: 'Markets', km: 'ផ្សារ' },
-  { id: 'hospital', en: 'Hospitals', km: 'មន្ទីរពេទ្យ' },
-  { id: 'fuel', en: 'Fuel', km: 'សាំង' },
+  { id: 'primary', en: 'Primary Roads', km: 'ផ្លូវមេ' },
+  { id: 'secondary', en: 'Secondary Roads', km: 'ផ្លូវរង' },
+  { id: 'tertiary', en: 'Tertiary Roads', km: 'ផ្លូវភ្ជាប់' },
+  { id: 'residential', en: 'Residential', km: 'ផ្លូវលំនៅឋាន' },
+  { id: 'waterway', en: 'Waterways', km: 'ប្រឡាយ និងទន្លេ' },
+  { id: 'waterbody', en: 'Waterbodies', km: 'បឹង និងស្រះ' },
 ];
 
 const CAT_BADGE: Record<string, string> = {
-  restaurant: 'Restaurant',
-  cafe: 'Cafe',
-  store: 'Store',
-  mall: 'Mall',
-  market: 'Market',
-  building: 'Building',
-  hotel: 'Hotel',
-  hospital: 'Hospital',
-  pharmacy: 'Pharmacy',
-  bank: 'Bank',
-  fuel: 'Fuel',
-  school: 'School',
-  landmark: 'Landmark',
-  office: 'Office',
+  motorway: 'Motorway',
+  trunk: 'Trunk',
+  primary: 'Primary',
+  secondary: 'Secondary',
+  tertiary: 'Tertiary',
+  unclassified: 'Unclassified',
+  residential: 'Residential',
+  living_street: 'Living Street',
+  waterway: 'Waterway',
+  waterbody: 'Waterbody',
 };
 
 const POI_IC_STYLE = {
@@ -86,13 +70,25 @@ interface SearchResultsProps {
 /** The full-screen search panel: quick category discovery, local matches, and live 7,500+ Phnom Penh POI search. */
 export const SearchResults = memo(function SearchResults({ open, query, purpose, onOpen }: SearchResultsProps) {
   const view = useLocale();
-  const { copy, lang, homeRev } = view;
+  const { copy, lang, homeRev, floodRev } = view;
   const needle = query.trim().toLowerCase();
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [nearbyHits, setNearbyHits] = useState<RemotePlace[]>([]);
   const [loadingNearby, setLoadingNearby] = useState(false);
   const [remoteHits, setRemoteHits] = useState<RemotePlace[]>([]);
   const [searchingRemote, setSearchingRemote] = useState(false);
+
+  const { allPlaceAndShelterRefs, allSearchRefs, recentRefs } = useMemo(() => {
+    const placeAndShelter: Ref[] = [
+      ...places.map((_, i): Ref => ({ kind: 'p', i })).filter((ref) => ref.i > 0),
+      ...shelters.map((_, i): Ref => ({ kind: 'h', i })),
+    ];
+    return {
+      allPlaceAndShelterRefs: placeAndShelter,
+      allSearchRefs: [...placeAndShelter, ...spots.map((_, i): Ref => ({ kind: 's', i }))],
+      recentRefs: places.slice(1, 7).map((_, i): Ref => ({ kind: 'p', i: i + 1 })),
+    };
+  }, [floodRev]);
 
   const clock = useMemo(() => <Icon name="clock" style={{ width: 16, height: 16, color: 'var(--mute)' }} />, []);
 
@@ -155,13 +151,13 @@ export const SearchResults = memo(function SearchResults({ open, query, purpose,
 
   const localResults = useMemo(() => {
     if (!open || !needle) return [];
-    const pool = purpose === 'place' ? ALL_SEARCH_REFS : ALL_PLACE_AND_SHELTER_REFS;
+    const pool = purpose === 'place' ? allSearchRefs : allPlaceAndShelterRefs;
     return pool.filter((ref) => {
       const record = view.resolve(ref);
       const kind = ref.kind === 'h' ? copy.type[(record as Shelter).ty] : '';
       return `${record.n} ${record.k} ${'sub' in record ? record.sub || '' : ''} ${kind}`.toLowerCase().includes(needle);
     });
-  }, [open, needle, purpose, view, copy]);
+  }, [open, needle, purpose, view, copy, allSearchRefs, allPlaceAndShelterRefs]);
 
   const filteredRemote = useMemo(() => {
     if (!open || !needle || !remoteHits.length) return [];
@@ -205,7 +201,7 @@ export const SearchResults = memo(function SearchResults({ open, query, purpose,
           <>
             <div className="sec">{purpose === 'destination' ? copy.chooseDestination : copy.recents}</div>
             <div className="list">
-              {RECENT_REFS.map((ref) => (
+              {recentRefs.map((ref) => (
                 <PlaceRow key={ref.i} target={ref} right={clock} onOpen={onOpen} />
               ))}
             </div>

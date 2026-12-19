@@ -1,7 +1,6 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { iconSvg } from '../../components/icons';
-import { HOME, SHICON, places, shelters } from '../../data/places';
-import { spots } from '../../data/floodSpots';
+import { HOME, SHICON, places, shelters, spots } from '../../services/floodData';
 import type { Copy } from '../../i18n';
 import type { AppState, NavRuntime, PlaceRecord, Ref, RouteKind, ShelterType } from '../../types';
 import { levelOf } from '../floodRisk';
@@ -17,7 +16,7 @@ import { ensureTrafficLayer } from './traffic';
 
 import type { LatLng } from '../../types';
 
-const SHELTER_COLORS: Record<ShelterType, string> = { P: '#1A73E8', K: '#E37400', M: '#9334E6' };
+const SHELTER_COLORS: Record<ShelterType, string> = { P: '#1A73E8', K: '#E37400', M: '#9334E6', S: '#10B981' };
 
 interface ScenePalette {
   brand: string;

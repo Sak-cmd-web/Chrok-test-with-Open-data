@@ -9,12 +9,12 @@ export const en = {search:'Search Phnom Penh',whereTo:'Where to?',chooseDestinat
   gpsPromptTitle:'Enable Live Location',gpsPromptDesc:'Allow Chrok to show your real GPS position, nearby flood alerts, and accurate routes.',gpsNotNow:'Not now',gpsAllow:'Allow Location',gpsLocating:'Locating…',
   gpsUnsupported:'GPS is not supported on this browser.',gpsActive:(m: number)=>`Live GPS active (±${m}m)`,gpsOutside:'GPS located outside Cambodia · showing Phnom Penh',gpsDenied:'Location blocked — allow Location in browser Settings, then tap Locate.',gpsRetry:'Unable to lock GPS right now — tap Locate to retry.',offRoute:'Off route · recalculating new path…',
   turns:{straight:'Continue straight',left:'Turn left',right:'Turn right',slleft:'Keep slight left',slright:'Keep slight right',uturn:'Make a U-turn'},turnArrive:'Arrive at',
-  open:'Open 24h',type:{M:'Mall · covered parking',P:'Petrol station · canopy',K:'Market · covered arcade',p:'Place',s:'Flood hotspot'},
-  forecast:'Waterline gauge',nearRisk:'Nearby streets',demo:'Demo · simulated forecasts and places',
+  open:'Open 24h',type:{M:'Mall · covered parking',P:'Petrol station · canopy',K:'Market · covered arcade',S:'High-ground road corridor',p:'Place',s:'Flood hotspot'},
+  forecast:'Waterline gauge',nearRisk:'Nearby streets',demo:'OpenData · FABDEM & hydrology models',
   waterAhead:'Water ahead',dryStretch:'Dry stretch · Plov Chrok',plovChrok:'Plov Chrok',
   gaugeMarks:{moto:['Hub','Exhaust','Seat'],car:['Sill','Intake','Hood'],tuk:['Axle','Step','Bench'],walk:['Ankle','Knee','Waist']},
   rainLevel:['Light','Building','Heavy','Downpour','Peak'],
-  arrived:'You have arrived',modes:['Motorbike','Car','Tuk-tuk','Walk'],away:'from you',home:'Home · Toul Kork',
+  arrived:'You have arrived',modes:['Motorbike','Car','Tuk-tuk','Walk'],away:'from you',home:'Origin · Phnom Penh',
   steps:['Head north on St. 289','Turn right onto Russian Blvd','Keep left past Phsar Thmei','Turn right onto Norodom Blvd','Arrive at'],m:'m',km:'km',
   rerouted:'Flooding ahead · staying on dry route',storm:'Flood forecast',stormNow:'Flood water still rising',mapUnavailable:'Map unavailable',profile:'Profile',demoSession:'Demo session',demoAccess:'Demo access',login:'Log in',signedIn:'Signed in',accountSession:'Account active',logout:'Log out'};
 

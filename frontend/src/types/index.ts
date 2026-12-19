@@ -5,7 +5,7 @@ export type Lang = 'en' | 'km';
 export type View = 'explore' | 'search' | 'place' | 'dir' | 'nav';
 export type RouteKind = 'fast' | 'dry' | 'alt';
 export type LayerName = 'flood' | 'radar' | 'places' | 'shelters' | 'b3d' | 'traffic';
-export type ShelterType = 'M' | 'P' | 'K';
+export type ShelterType = 'M' | 'P' | 'K' | 'S';
 
 /** Anything with an English and a Khmer name. */
 export interface Named {

@@ -1,4 +1,4 @@
-import type { LatLng, PlaceRecord, Ref, RouteKind, RouteModel, RouteSet, FloodSpot } from '../types';
+import type { LatLng, PlaceRecord, Ref, RouteKind, RouteModel, FloodSpot } from '../types';
 import { distanceMeters, distanceToPathMeters, pathLengthKm } from './geometry';
 
 const MODE_MULTIPLIER = [1, 1.3, 1.2, 3.6];
@@ -6,15 +6,12 @@ const FLOOD_HIT_RADIUS_M = 260;
 
 interface RouteServiceOptions {
   home: LatLng;
-  routes: Record<string, RouteSet>;
   floodSpots: FloodSpot[];
   resolve: (ref: Ref) => PlaceRecord;
 }
 
 /**
- * Builds the fast and dry route for a destination from the bundled
- * street-following geometry, and scores them against the flood forecast.
- * A backend can later replace the bundled `routes` with live results.
+ * Computes candidate routes and scores them against the live OpenData flood forecast.
  */
 export function createRouteService({ home, floodSpots, resolve }: RouteServiceOptions) {
   const hits = (path: LatLng[]): number[] => {
@@ -61,10 +58,10 @@ export function createRouteService({ home, floodSpots, resolve }: RouteServiceOp
     }
     const flooded =
       kind === 'fast'
-        ? route.hitF.reduce((sum, i) => sum + (floodSpots[i].d[step] ?? 0), 0)
+        ? route.hitF.reduce((sum, i) => sum + (floodSpots[i]?.d[step] ?? 0), 0)
         : kind === 'alt'
-          ? route.hitA.reduce((sum, i) => sum + (floodSpots[i].d[step] ?? 0), 0) * 0.45
-          : route.hitD.reduce((sum, i) => sum + (floodSpots[i].d[step] ?? 0), 0) * 0.2;
+          ? route.hitA.reduce((sum, i) => sum + (floodSpots[i]?.d[step] ?? 0), 0) * 0.45
+          : route.hitD.reduce((sum, i) => sum + (floodSpots[i]?.d[step] ?? 0), 0) * 0.2;
     const distance = kind === 'fast' ? route.fk : kind === 'alt' ? route.ak : route.dk;
     return Math.max(2, Math.round((distance * 2.7 + 2 + flooded * 0.32) * MODE_MULTIPLIER[mode]));
   }

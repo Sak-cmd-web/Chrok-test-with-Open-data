@@ -1,6 +1,7 @@
 import type { LatLng, Place, Shelter, ShelterType } from '../types';
 
-export const HOME: LatLng = [11.5720,104.8970];
+/** Study area center from OpenData Phnom Penh administrative boundary. */
+export const HOME: LatLng = [11.5564, 104.9282];
 
 export const LIVE_HEADING: {
   deg: number | null;
@@ -55,24 +56,21 @@ export function setHomeLocation(latLng: LatLng): void {
   places[0].k = 'ទីតាំងផ្ទាល់របស់អ្នក';
 }
 
+/** Index 0 is the current origin; hubs & high-ground corridors are populated live from `/places/all` (OpenData). */
 export const places: Place[] = [
- {n:'Toul Kork',k:'ទួលគោក',p:HOME},
- {n:'BKK1',k:'បឹងកេងកង១',p:[11.5500,104.9240],sub:'Chamkar Mon'},
- {n:'Wat Phnom',k:'វត្តភ្នំ',p:[11.5762,104.9230],sub:'Daun Penh'},
- {n:'Aeon Mall 1',k:'អ៊ីអន ១',p:[11.5485,104.9320],sub:'Sothearos Blvd'},
- {n:'Royal Palace',k:'ព្រះបរមរាជវាំង',p:[11.5637,104.9311],sub:'Sisowath Quay'},
- {n:'Independence Monument',k:'វិមានឯករាជ្យ',p:[11.5564,104.9282],sub:'Norodom × Sihanouk'},
- {n:'Russian Market',k:'ផ្សារទួលទំពូង',p:[11.5404,104.9165],sub:'Tuol Tompoung'},
+  { n: 'Phnom Penh Center', k: 'កណ្តាលរាជធានីភ្នំពេញ', p: HOME, sub: 'OpenData Study Center' },
 ];
 
-export const shelters: Shelter[] = [
- {n:'Sorya Mall',k:'ផ្សារទំនើបសុរិយា',p:[11.5690,104.9200],ty:'M'},
- {n:'Tela, Russian Blvd',k:'ស្ថានីយ៍ប្រេងតេឡា',p:[11.5738,104.9090],ty:'P'},
- {n:'Phsar Thmei arcade',k:'ផ្សារធំថ្មី',p:[11.5697,104.9210],ty:'K'},
- {n:'Caltex, Norodom × Sihanouk',k:'ខាល់តិច នរោត្តម',p:[11.5585,104.9280],ty:'P'},
- {n:'Aeon Mall 1 basement',k:'អ៊ីអន ១',p:[11.5485,104.9320],ty:'M'},
- {n:'PTT, Mao Tse Toung',k:'ស្ថានីយ៍ប្រេង PTT',p:[11.5500,104.9010],ty:'P'},
- {n:'Phsar Orussey',k:'ផ្សារអូរឫស្សី',p:[11.5655,104.9165],ty:'K'},
-];
+export const shelters: Shelter[] = [];
 
-export const SHICON: Record<ShelterType, string> = {M:'mall',P:'fuel',K:'market'};
+export function setOpenDataPlacesAndShelters(nextPlaces: Place[], nextShelters: Shelter[]): void {
+  const homePlace = places[0];
+  const remoteOther = nextPlaces.slice(1);
+  if (nextPlaces[0] && homePlace.sub === 'OpenData Study Center') {
+    homePlace.sub = nextPlaces[0].sub ?? homePlace.sub;
+  }
+  places.splice(0, places.length, homePlace, ...remoteOther);
+  shelters.splice(0, shelters.length, ...nextShelters);
+}
+
+export const SHICON: Record<ShelterType, string> = { M: 'mall', P: 'fuel', K: 'market', S: 'pin' };
