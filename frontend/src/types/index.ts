@@ -31,13 +31,6 @@ export interface Ref {
   i: number;
 }
 
-export interface RainCell {
-  lat: number;
-  lon: number;
-  r: number;
-  ph: number;
-}
-
 export interface RouteSet {
   fast: LatLng[];
   dry: LatLng[];

@@ -1,7 +1,6 @@
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { iconSvg } from '../../components/icons';
-import { RAIN_CELLS } from '../../data/floodSpots';
 import type { Copy } from '../../i18n';
 import type { AppState, Layout, LatLng, NavRuntime, PlaceRecord, Ref, RouteKind, RouteModel } from '../../types';
 import type { RouteService } from '../routeService';
@@ -72,7 +71,7 @@ export function createMapController(env: MapEnv) {
   const rider: Rider = { marker: null, latLng: null };
   const getMap = () => map;
 
-  const radar = createRadar(RAIN_CELLS);
+  const radar = createRadar();
   const markers = createMarkerManager(getMap);
   const camera = createCamera({ getMap, getLayout: env.getLayout });
   const sim = createNavigationSim({ getState: env.getState, getNav: env.getNav, getMap, rider, onProgress: env.onNavProgress });
@@ -125,7 +124,7 @@ export function createMapController(env: MapEnv) {
           idleTimer = window.setTimeout(() => {
             idleTimer = 0;
             scheduleLoop();
-          }, 100);
+          }, 15_000);
         }
         return;
       }
@@ -173,7 +172,7 @@ export function createMapController(env: MapEnv) {
           } else if (ready && radar.isVisible() && !prefersReducedMotion()) {
             frameHandle = requestAnimationFrame(runRadarFrame);
           }
-        }, 100);
+        }, 15_000);
       }
       return;
     }

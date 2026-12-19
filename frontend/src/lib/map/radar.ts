@@ -1,183 +1,160 @@
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
-import type { RainCell } from '../../types';
+import type { Map as MapLibreMap, RasterTileSource } from 'maplibre-gl';
 import { labelAnchorId } from './anchor';
-import { emptyFeatureCollection, LIVE_WEATHER, RADAR_BOUNDS, RADAR_OPACITY } from './constants';
 
 /**
- * Animated rotating & drifting storm cloud radar built on a native MapLibre GeoJSON circle layer.
- * Uses real Open-Meteo wind speed, wind direction, cloud cover, and forecast step intensity
- * to rotate cloud lobes around storm cores and drift smoothly across Greater Phnom Penh.
+ * Live precipitation radar overlay backed by RainViewer's public Weather Maps API
+ * (`https://api.rainviewer.com/public/weather-maps.json`).
+ *
+ * Uses native 512px PNG radar tiles capped at RainViewer's max public zoom (`z=7`)
+ * so MapLibre smoothly overzooms across Phnom Penh without hitting placeholder tiles.
  */
-interface RadarProps {
-  r: number;
-  color: string;
-  opacity: number;
+
+const RAINVIEWER_INDEX_URL = 'https://api.rainviewer.com/public/weather-maps.json';
+const REFRESH_TTL_MS = 120_000;
+const CAMBODIA_BOUNDS: [number, number, number, number] = [102.0, 9.5, 108.0, 15.0];
+
+interface RainViewerFrame {
+  time: number;
+  path: string;
 }
 
-const EMPTY_FC = emptyFeatureCollection();
+interface RainViewerApiResponse {
+  host?: string;
+  radar?: {
+    past?: RainViewerFrame[];
+    nowcast?: RainViewerFrame[];
+  };
+}
 
-export function createRadar(cells: RainCell[]) {
+interface RadarSnapshot {
+  host: string;
+  past: RainViewerFrame[];
+  nowcast: RainViewerFrame[];
+  fetchedAt: number;
+}
+
+let cachedSnapshot: RadarSnapshot | null = null;
+let inFlightFetch: Promise<RadarSnapshot | null> | null = null;
+
+async function fetchRainViewerSnapshot(force = false): Promise<RadarSnapshot | null> {
+  if (!force && cachedSnapshot && Date.now() - cachedSnapshot.fetchedAt < REFRESH_TTL_MS) {
+    return cachedSnapshot;
+  }
+  if (inFlightFetch) return inFlightFetch;
+
+  inFlightFetch = (async (): Promise<RadarSnapshot | null> => {
+    try {
+      const res = await fetch(RAINVIEWER_INDEX_URL, { cache: 'no-store' });
+      if (!res.ok) return cachedSnapshot;
+      const data = (await res.json()) as RainViewerApiResponse;
+      const host = (data.host || 'https://tilecache.rainviewer.com').replace(/\/+$/, '');
+      const past = Array.isArray(data.radar?.past) ? data.radar.past.filter((f) => Boolean(f?.path)) : [];
+      const nowcast = Array.isArray(data.radar?.nowcast) ? data.radar.nowcast.filter((f) => Boolean(f?.path)) : [];
+      if (!past.length && !nowcast.length) return cachedSnapshot;
+      cachedSnapshot = { host, past, nowcast, fetchedAt: Date.now() };
+      return cachedSnapshot;
+    } catch {
+      return cachedSnapshot;
+    } finally {
+      inFlightFetch = null;
+    }
+  })();
+
+  return inFlightFetch;
+}
+
+function selectTileUrl(snap: RadarSnapshot | null, step: number): string | null {
+  if (!snap) return null;
+  let frame: RainViewerFrame | undefined;
+  if (step > 0 && snap.nowcast.length > 0) {
+    const idx = Math.min(snap.nowcast.length - 1, step - 1);
+    frame = snap.nowcast[idx];
+  }
+  if (!frame && snap.past.length > 0) {
+    frame = snap.past[snap.past.length - 1];
+  }
+  if (!frame?.path) return null;
+  return `${snap.host}${frame.path}/512/{z}/{x}/{y}/6/1_1.png`;
+}
+
+export function createRadar() {
   let activeStep = 0;
   let visible = false;
   let appliedVisible: boolean | null = null;
-  let lastDrawTs = 0;
-  let startTs = 0;
+  let activeTileUrl: string | null = null;
 
-  const [[south, west], [north, east]] = RADAR_BOUNDS;
-  const spanLat = north - south;
-  const spanLon = east - west;
-
-  const wrap = (val: number, min: number, span: number) => min + ((((val - min) % span) + span) % span);
-
-  const preallocatedFeatures: GeoJSON.Feature<GeoJSON.Point, RadarProps>[] = [];
-  const featureCoords: [number, number][] = [];
-  const featureProps: RadarProps[] = [];
-  const featureCollection: GeoJSON.FeatureCollection = {
-    type: 'FeatureCollection',
-    features: preallocatedFeatures,
-  };
-
-  function syncBuffer(): void {
-    const needed = cells.length * 4;
-    while (preallocatedFeatures.length < needed) {
-      const coords: [number, number] = [0, 0];
-      const props: RadarProps = { r: 0, color: '#38BDF8', opacity: 0 };
-      featureCoords.push(coords);
-      featureProps.push(props);
-      preallocatedFeatures.push({
-        type: 'Feature',
-        properties: props,
-        geometry: { type: 'Point', coordinates: coords },
-      });
-    }
-    if (preallocatedFeatures.length > needed) {
-      preallocatedFeatures.length = needed;
-      featureCoords.length = needed;
-      featureProps.length = needed;
-    }
-  }
-  syncBuffer();
-
-  function buildFeatures(timestamp: number): GeoJSON.FeatureCollection {
-    syncBuffer();
-    if (!startTs) startTs = timestamp;
-    const elapsedSec = (timestamp - startTs) / 1000;
-
-    // Wind blows *from* windDirDeg toward (windDirDeg + 180)
-    const blowRad = ((LIVE_WEATHER.windDirDeg + 180) * Math.PI) / 180;
-    const dirX = Math.sin(blowRad);
-    const dirY = Math.cos(blowRad);
-    const windFactor = 0.6 + Math.min(2.4, LIVE_WEATHER.windSpeedKmh / 10);
-    const degPerSec = 0.00005 * windFactor;
-    const vx = dirX * degPerSec;
-    const vy = dirY * degPerSec;
-
-    // Shift storm field forward along real wind vector per forecast step (+0..+60m)
-    const stepDeg = 0.012 * windFactor;
-    const stepShiftLon = dirX * stepDeg * activeStep;
-    const stepShiftLat = dirY * stepDeg * activeStep;
-
-    const rainMm = LIVE_WEATHER.stepsMmPerHr[activeStep] ?? 0;
-    const baseOpacity = RADAR_OPACITY[activeStep] ?? RADAR_OPACITY[0];
-    const coverMult = Math.max(0.65, Math.min(1.25, LIVE_WEATHER.cloudCoverPct / 70 + rainMm * 0.06));
-    const heavyRain = rainMm >= 4;
-    const lobeOpacity = baseOpacity * 0.58;
-    const coreOpacity = baseOpacity * 0.78;
-    const coreColor = heavyRain ? '#2563EB' : '#2DD4BF';
-
-    let fi = 0;
-    for (let idx = 0; idx < cells.length; idx += 1) {
-      const cell = cells[idx];
-      const cx = wrap(
-        cell.lon + vx * elapsedSec + stepShiftLon + Math.sin(elapsedSec * 0.045 + cell.ph) * 0.0012,
-        west,
-        spanLon,
-      );
-      const cy = wrap(
-        cell.lat + vy * elapsedSec + stepShiftLat + Math.cos(elapsedSec * 0.036 + idx) * 0.001,
-        south,
-        spanLat,
-      );
-      const spin = (idx % 2 === 0 ? 1 : -1) * (elapsedSec * (0.045 + (idx % 3) * 0.012) + cell.ph + activeStep * 0.55);
-      const rScale = cell.r * coverMult;
-
-      // 3 rotating wispy cloud lobes orbiting the storm cell center
-      for (let lobe = 0; lobe < 3; lobe += 1) {
-        const ang = spin + (lobe * Math.PI * 2) / 3;
-        const orbitLon = Math.cos(ang) * 0.009 * cell.r;
-        const orbitLat = Math.sin(ang) * 0.007 * cell.r;
-        const coords = featureCoords[fi];
-        const props = featureProps[fi];
-        coords[0] = cx + orbitLon;
-        coords[1] = cy + orbitLat;
-        props.r = rScale * (0.95 + lobe * 0.08);
-        props.color = heavyRain ? '#3B82F6' : lobe === 1 ? '#38BDF8' : '#7DD3FC';
-        props.opacity = lobeOpacity;
-        fi += 1;
-      }
-
-      // Inner convective rain core
-      const coords = featureCoords[fi];
-      const props = featureProps[fi];
-      coords[0] = cx;
-      coords[1] = cy;
-      props.r = rScale * 0.62;
-      props.color = coreColor;
-      props.opacity = coreOpacity;
-      fi += 1;
-    }
-
-    return featureCollection;
-  }
-
-  function ensureLayer(map: MapLibreMap, step: number): void {
-    activeStep = Math.max(0, Math.min(4, step));
+  function applyTileUrl(map: MapLibreMap, tileUrl: string | null): void {
+    if (!tileUrl) return;
     try {
-      if (!map.getSource('chrok-radar')) {
-        map.addSource('chrok-radar', { type: 'geojson', data: EMPTY_FC });
+      const src = map.getSource('chrok-radar') as RasterTileSource | undefined;
+      if (!src) {
+        map.addSource('chrok-radar', {
+          type: 'raster',
+          tiles: [tileUrl],
+          tileSize: 512,
+          minzoom: 0,
+          maxzoom: 7,
+          bounds: CAMBODIA_BOUNDS,
+          attribution: '<a href="https://www.rainviewer.com/api.html" target="_blank" rel="noopener">RainViewer</a>',
+        });
+        activeTileUrl = tileUrl;
+      } else if (activeTileUrl !== tileUrl) {
+        src.setTiles([tileUrl]);
+        activeTileUrl = tileUrl;
       }
+
       if (!map.getLayer('chrok-radar')) {
         map.addLayer(
           {
             id: 'chrok-radar',
-            type: 'circle',
+            type: 'raster',
             source: 'chrok-radar',
             layout: { visibility: visible ? 'visible' : 'none' },
             paint: {
-              'circle-blur': 1,
-              'circle-pitch-alignment': 'map',
-              'circle-color': ['get', 'color'],
-              'circle-opacity': ['get', 'opacity'],
-              'circle-radius': [
-                'interpolate',
-                ['exponential', 2],
-                ['zoom'],
-                10,
-                ['*', ['get', 'r'], 12],
-                14,
-                ['*', ['get', 'r'], 110],
-                17,
-                ['*', ['get', 'r'], 420],
-              ],
+              'raster-opacity': 0.68,
+              'raster-fade-duration': 250,
+              'raster-resampling': 'linear',
             },
           },
           labelAnchorId(map),
         );
         appliedVisible = visible;
       }
-      if (visible) {
-        const src = map.getSource('chrok-radar') as GeoJSONSource | undefined;
-        src?.setData(buildFeatures(performance.now()));
-      }
     } catch {
-      /* keep map rendering healthy */
+      /* keep map rendering healthy across style swaps */
+    }
+  }
+
+  function refreshFromNetwork(map: MapLibreMap): void {
+    void fetchRainViewerSnapshot().then((snap) => {
+      if (!snap || !visible) return;
+      const url = selectTileUrl(snap, activeStep);
+      applyTileUrl(map, url);
+      try {
+        if (map.getLayer('chrok-radar') && appliedVisible !== true) {
+          map.setLayoutProperty('chrok-radar', 'visibility', 'visible');
+          appliedVisible = true;
+        }
+      } catch {
+        /* map may be destroyed or mid-style swap */
+      }
+    });
+  }
+
+  function ensureLayer(map: MapLibreMap, step: number): void {
+    activeStep = Math.max(0, Math.min(4, step));
+    const url = selectTileUrl(cachedSnapshot, activeStep);
+    if (url) {
+      applyTileUrl(map, url);
+    }
+    if (visible) {
+      refreshFromNetwork(map);
     }
   }
 
   function setVisible(map: MapLibreMap, show: boolean, step: number): void {
     const nextStep = Math.max(0, Math.min(4, step));
     try {
-      const hasSource = Boolean(map.getSource('chrok-radar'));
       const hasLayer = Boolean(map.getLayer('chrok-radar'));
       if (!show) {
         if (!visible && appliedVisible === false && (!hasLayer || map.getLayoutProperty('chrok-radar', 'visibility') === 'none')) {
@@ -190,18 +167,20 @@ export function createRadar(cells: RainCell[]) {
         if (hasLayer) map.setLayoutProperty('chrok-radar', 'visibility', 'none');
         return;
       }
-      if (visible && activeStep === nextStep && appliedVisible === true && hasSource && hasLayer) {
-        return;
-      }
+
+      const stepChanged = activeStep !== nextStep;
       visible = true;
       activeStep = nextStep;
-      if (!hasSource || !hasLayer) {
+
+      if (!hasLayer || !map.getSource('chrok-radar')) {
         ensureLayer(map, activeStep);
+      } else if (stepChanged) {
+        const url = selectTileUrl(cachedSnapshot, activeStep);
+        applyTileUrl(map, url);
       }
-      const src = map.getSource('chrok-radar') as GeoJSONSource | undefined;
-      const now = performance.now();
-      src?.setData(buildFeatures(now));
-      lastDrawTs = now;
+
+      refreshFromNetwork(map);
+
       if (appliedVisible !== true && map.getLayer('chrok-radar')) {
         map.setLayoutProperty('chrok-radar', 'visibility', 'visible');
         appliedVisible = true;
@@ -211,23 +190,17 @@ export function createRadar(cells: RainCell[]) {
     }
   }
 
-  function tick(map: MapLibreMap | null, timestamp: number): void {
+  function tick(map: MapLibreMap | null, _timestamp: number): void {
     if (!visible || !map) return;
     if (typeof document !== 'undefined' && document.hidden) return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (timestamp - lastDrawTs < 100) return;
-    lastDrawTs = timestamp;
-    try {
-      const src = map.getSource('chrok-radar') as GeoJSONSource | undefined;
-      src?.setData(buildFeatures(timestamp));
-    } catch {
-      /* ignore */
+    if (!cachedSnapshot || Date.now() - cachedSnapshot.fetchedAt >= REFRESH_TTL_MS) {
+      refreshFromNetwork(map);
     }
   }
 
   const reset = (): void => {
-    lastDrawTs = 0;
     appliedVisible = null;
+    activeTileUrl = null;
   };
 
   const isVisible = (): boolean => visible;

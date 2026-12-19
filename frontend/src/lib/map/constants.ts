@@ -1,5 +1,3 @@
-import type { LatLng } from '../../types';
-
 export type ThemeName = 'light' | 'dark';
 
 /* OpenFreeMap is keyless: Liberty (light, 3D buildings included) and Dark. */
@@ -16,16 +14,6 @@ const MAP_CENTER: [number, number] = [104.92, 11.5564];
 export const MAP_BOUNDS: [[number, number], [number, number]] = [[102.2, 9.8], [107.7, 14.8]];
 export const HOME_CAMERA = { center: MAP_CENTER, zoom: 14.2, pitch: 0, bearing: 0 };
 export const NAVIGATION_ZOOM = 16.2;
-
-/* Radar uses [lat, lng] bounds and [lng, lat] image corners covering Greater Phnom Penh. */
-export const RADAR_BOUNDS: [LatLng, LatLng] = [[11.44, 104.80], [11.68, 105.00]];
-export const RADAR_COORDS: [[number, number], [number, number], [number, number], [number, number]] = [
-  [104.80, 11.68],
-  [105.00, 11.68],
-  [105.00, 11.44],
-  [104.80, 11.44],
-];
-export const RADAR_OPACITY = [0.34, 0.42, 0.50, 0.58, 0.66];
 
 export const LIVE_WEATHER: {
   windSpeedKmh: number;

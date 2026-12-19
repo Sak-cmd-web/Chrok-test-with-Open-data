@@ -1,4 +1,4 @@
-import { RAIN_CELLS, setOpenDataSpots, spots } from '../data/floodSpots';
+import { setOpenDataSpots, spots } from '../data/floodSpots';
 import {
   HOME,
   LIVE_HEADING,
@@ -20,7 +20,6 @@ import type { LatLng, Place, PlaceRecord, Ref } from '../types';
 export {
   HOME,
   LIVE_HEADING,
-  RAIN_CELLS,
   SHICON,
   cardinalOf,
   isInPhnomPenh,
