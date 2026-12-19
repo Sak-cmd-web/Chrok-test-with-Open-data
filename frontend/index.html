@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chrok</title>
+<meta name="description" content="Chrok forecasts street-level flooding in Phnom Penh and routes riders along dry bypass roads.">
+<meta name="theme-color" content="#0A1322">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico?v=4" sizes="any">
+<link rel="icon" type="image/png" sizes="128x128" href="/favicon.png?v=4">
+<link rel="icon" type="image/svg+xml" href="/icon.svg?v=4">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4">
+<meta property="og:title" content="Chrok — Phnom Penh Flood & Rain Routes">
+<meta property="og:description" content="Chrok forecasts street-level flooding in Phnom Penh and routes riders along dry bypass roads.">
+<meta property="og:image" content="/og-logo.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="/og-logo.png?v=2">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<script>
+/* Apply the saved theme before first paint. No saved choice means the OS decides. */
+(function () {
+  try {
+    var saved = localStorage.getItem('chrok-theme') || 'system';
+    if (saved === 'light' || saved === 'dark') {
+      document.documentElement.dataset.themePref = saved;
+      document.documentElement.dataset.theme = saved;
+    } else {
+      document.documentElement.dataset.themePref = 'system';
+      document.documentElement.dataset.theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    var savedGlass = localStorage.getItem('chrok-glass');
+    var glassLevel;
+    if (savedGlass === 'on') {
+      glassLevel = 100;
+    } else if (savedGlass === 'off') {
+      glassLevel = 0;
+    } else if (savedGlass !== null && savedGlass !== '' && Number.isFinite(Number(savedGlass))) {
+      glassLevel = Math.max(0, Math.min(100, Math.round(Number(savedGlass))));
+    } else {
+      glassLevel = /Android/i.test(navigator.userAgent || '') ? 0 : 50;
+    }
+    document.documentElement.dataset.glassLevel = String(glassLevel);
+    document.documentElement.dataset.glass = glassLevel === 0 ? 'off' : 'on';
+    document.documentElement.style.setProperty('--glass-level', String(glassLevel / 100));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

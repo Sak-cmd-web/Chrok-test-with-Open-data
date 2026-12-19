@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "chrok-core"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Compiled Rust PyO3 extension for Chrok flood prediction & routing"
+
+[tool.maturin]
+module-name = "chrok_core"

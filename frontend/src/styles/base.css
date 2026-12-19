@@ -1,0 +1,51 @@
+[hidden]{display:none!important}
+html,body{height:100%;height:100dvh}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-b);margin:0;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;transition:background-color .3s ease,color .3s ease}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
+button[disabled]{cursor:default;opacity:.45}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* --appH / --kb come from visualViewport so Safari toolbars and the on-screen
+   keyboard never clip the sheet or the search panel. --drawerW / --railY drive
+   the tablet and desktop left rail and are measured in JS. */
+.app{position:relative;height:100%;height:100dvh;height:var(--appH,100dvh);max-height:100dvh;width:100%;max-width:none;margin:0;overflow:hidden;--sheetH:220px;--kb:0px;--drawerW:320px;--railY:130px;--railLeft:16px;--mapLeft:0px;isolation:isolate}
+.glass{position:relative;background:linear-gradient(color-mix(in srgb,var(--gsolid) calc((1 - var(--glass-level, 0.5)) * 100%),transparent),color-mix(in srgb,var(--gsolid) calc((1 - var(--glass-level, 0.5)) * 100%),transparent)),var(--glass);-webkit-backdrop-filter:blur(calc(12px * var(--glass-level, 0.5))) saturate(calc(100% + 85% * var(--glass-level, 0.5)));backdrop-filter:blur(calc(12px * var(--glass-level, 0.5))) saturate(calc(100% + 85% * var(--glass-level, 0.5)));border:1px solid var(--gedge);box-shadow:0 10px 26px -4px var(--gsh),inset 1px 1px 0 var(--ghi),inset -1px -1px 0 var(--ghi2);isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:var(--glass-level, 0.5);background:linear-gradient(140deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 30%,transparent 60%,rgba(255,255,255,.06))}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.glass{background:var(--gsolid)}}
+:root[data-glass="off"] .glass{background:var(--gsolid);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line);box-shadow:0 8px 24px rgba(15,27,51,.14)}
+:root[data-glass="off"][data-theme="light"] .glass{background:#ffffff}
+:root[data-glass="off"][data-theme="dark"] .glass{background:#111c30}
+:root[data-glass="off"] .glass::before{display:none}
+#map{position:absolute;inset:0;z-index:0;background:var(--bg);touch-action:none}
+.maplibregl-map{font:inherit;color:var(--ink);background:var(--bg)}
+.maplibregl-canvas{outline:none}
+.maplibregl-ctrl-attrib{display:none!important}
+.maplibregl-marker{will-change:transform}
+.chk-marker{line-height:0;pointer-events:auto}
+#stormTint{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;background:radial-gradient(115% 85% at 50% -8%,color-mix(in srgb,var(--crimson) 62%,transparent),transparent 62%);transition:opacity .55s ease}
+.map-fallback{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:32px;text-align:center;font-weight:600;color:var(--mute);pointer-events:none;background:radial-gradient(80% 70% at 50% 38%,color-mix(in srgb,var(--brand) 12%,transparent),transparent 70%)}
+.map-fallback svg.i{width:46px;height:46px;stroke-width:1.5;color:var(--brand)}
+.map-fallback b{font:700 18px/1.25 var(--f-d);color:var(--ink);max-width:280px;text-wrap:balance}
+.map-fallback small{font:500 12px/1.4 var(--f-b);max-width:260px}
+.chk{background:none;border:0}
+.map-pin{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--c,var(--brand));color:#fff;border:2px solid var(--gsolid);box-shadow:0 3px 10px -2px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .16s ease}
+.map-pin svg.i{width:17px;height:17px;stroke-width:2.2}
+.map-pin.on{transform:scale(1.18);box-shadow:0 0 0 5px color-mix(in srgb,var(--c,var(--brand)) 34%,transparent),0 4px 12px -2px rgba(0,0,0,.5)}
+.map-pin.place{width:28px;height:28px;background:var(--gsolid);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 45%,var(--gsolid))}
+.map-pin.place svg.i{width:15px;height:15px}
+.map-pin.home{background:var(--brand)}
+.flood-lbl{display:inline-flex;align-items:center;gap:3px;font:700 10px/1.2 var(--f-b);background:var(--gsolid);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);color:var(--c);border-radius:999px;padding:3px 7px;white-space:nowrap;box-shadow:0 2px 8px -2px var(--gsh)}
+.flood-lbl b{font-weight:700}
+.route-bub{pointer-events:auto;display:block;font:700 12px/1.2 var(--f-b);border-radius:10px;padding:4px 8px;border:2px solid var(--c);background:var(--gsolid);color:var(--ink);white-space:nowrap;box-shadow:0 4px 12px -4px var(--gsh)}
+.route-bub.on{background:var(--c);color:#fff}
+.route-bub small{display:block;font-weight:500;font-size:10px;opacity:.85;margin-top:1px}
+.dest-pin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c,#EA4335);color:#fff;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.dest-pin svg.i{width:16px;height:16px}
+.me-mark{position:relative;width:30px;height:30px;display:grid;place-items:center}
+.me-halo{position:absolute;inset:0;border-radius:50%;background:color-mix(in srgb,var(--brand) 32%,transparent);animation:mePulse 2s ease-out infinite}
+.me-dot{position:relative;width:14px;height:14px;border-radius:50%;background:var(--brand);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.me-arrow-wrap{position:absolute;inset:0;transform-origin:50% 50%}
+.me-arrow{position:absolute;left:50%;top:-7px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid var(--brand);transform:translateX(-50%);filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+@keyframes mePulse{0%{transform:scale(.55);opacity:.85}70%{transform:scale(1.25);opacity:0}100%{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){.me-halo{animation:none}}

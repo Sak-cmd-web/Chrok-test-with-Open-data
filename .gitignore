@@ -1,0 +1,21 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Rust build artifacts
+backend/target/
+backend/rust_core/target/
+
+# OS files
+.DS_Store
+*.log
+!logs/pipeline.log

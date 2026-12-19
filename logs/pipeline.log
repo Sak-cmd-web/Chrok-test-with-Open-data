@@ -1,0 +1,130 @@
+2026-12-19 13:58:11,578 [INFO] plov_chrok: Retrieving official boundary for Phnom Penh, Cambodia via OSMnx Nominatim...
+2026-12-19 13:58:13,803 [INFO] plov_chrok: Saved boundary to /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (osm_id=2199033, area=688.50 km2, bounds=[104.720405, 11.420085, 105.037376, 11.734952]).
+2026-12-19 13:58:30,740 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 13:58:30,741 [INFO] plov_chrok: Downloading drivable OSM road network via OSMnx...
+2026-12-19 13:59:42,556 [INFO] plov_chrok: Saved 89904 road segments to /Users/yossak/Opendata/data/raw/osm_roads.gpkg.
+2026-12-19 13:59:42,593 [INFO] plov_chrok: Downloading OSM waterways (river, canal, stream, drain, ditch)...
+2026-12-19 14:00:48,339 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:00:48,671 [INFO] plov_chrok: Saved processed DEM /Users/yossak/Opendata/data/processed/copernicus_elevation_phnom_penh.tif (shape=1163x1153, valid_pixels=764979, min=-26.04 m, max=91.73 m).
+2026-12-19 14:00:48,796 [INFO] plov_chrok: Saved processed DEM /Users/yossak/Opendata/data/processed/fabdem_elevation_phnom_penh.tif (shape=1163x1153, valid_pixels=764979, min=-25.18 m, max=89.77 m).
+2026-12-19 14:00:48,919 [INFO] plov_chrok: Saved Horn 3x3 slope /Users/yossak/Opendata/data/processed/copernicus_slope_phnom_penh.tif (valid_pixels=758282, min=0.00 deg, mean=1.06 deg, max=25.97 deg).
+2026-12-19 14:00:49,025 [INFO] plov_chrok: Saved Horn 3x3 slope /Users/yossak/Opendata/data/processed/fabdem_slope_phnom_penh.tif (valid_pixels=758282, min=0.00 deg, mean=0.41 deg, max=25.76 deg).
+2026-12-19 14:01:21,509 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:01:21,726 [INFO] plov_chrok: Using cached OSM roads /Users/yossak/Opendata/data/raw/osm_roads.gpkg (89904 segments).
+2026-12-19 14:01:21,727 [INFO] plov_chrok: Downloading OSM waterways (river, canal, stream, drain, ditch)...
+2026-12-19 14:02:43,467 [INFO] plov_chrok: Saved 439 waterway features to /Users/yossak/Opendata/data/raw/osm_waterways.gpkg.
+2026-12-19 14:02:43,467 [INFO] plov_chrok: Downloading OSM waterbodies (natural=water, riverbank, reservoir)...
+2026-12-19 14:07:24,320 [INFO] plov_chrok: Saved 2260 waterbody features to /Users/yossak/Opendata/data/raw/osm_waterbodies.gpkg.
+2026-12-19 14:07:31,162 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:07:31,165 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:07:31,398 [INFO] plov_chrok: Using cached OSM roads /Users/yossak/Opendata/data/raw/osm_roads.gpkg (89904 segments).
+2026-12-19 14:07:31,404 [INFO] plov_chrok: Using cached OSM waterways /Users/yossak/Opendata/data/raw/osm_waterways.gpkg (439 features).
+2026-12-19 14:07:31,414 [INFO] plov_chrok: Using cached OSM waterbodies /Users/yossak/Opendata/data/raw/osm_waterbodies.gpkg (2260 features).
+2026-12-19 14:07:31,418 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:07:31,580 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/copernicus_elevation_phnom_penh.tif.
+2026-12-19 14:07:31,582 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/fabdem_elevation_phnom_penh.tif.
+2026-12-19 14:07:31,582 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/copernicus_slope_phnom_penh.tif.
+2026-12-19 14:07:31,582 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/fabdem_slope_phnom_penh.tif.
+2026-12-19 14:07:40,884 [ERROR] plov_chrok: ESA WorldCover v200 (GEE) failed: Google Earth Engine is not authenticated or missing a Cloud project. Run `earthengine authenticate` (or `ee.Authenticate()`), set EE_PROJECT=<your-project-id>, and retry. Original error: Please authorize access to your Earth Engine account by running
+
+earthengine authenticate
+
+in your command line, or ee.Authenticate() in Python, and then retry.
+2026-12-19 14:07:43,656 [ERROR] plov_chrok: HydroSHEDS 15ACC (GEE) failed: Google Earth Engine is not authenticated or missing a Cloud project. Run `earthengine authenticate` (or `ee.Authenticate()`), set EE_PROJECT=<your-project-id>, and retry. Original error: Please authorize access to your Earth Engine account by running
+
+earthengine authenticate
+
+in your command line, or ee.Authenticate() in Python, and then retry.
+2026-12-19 14:07:46,754 [ERROR] plov_chrok: CHIRPS Daily (GEE) failed: Google Earth Engine is not authenticated or missing a Cloud project. Run `earthengine authenticate` (or `ee.Authenticate()`), set EE_PROJECT=<your-project-id>, and retry. Original error: Please authorize access to your Earth Engine account by running
+
+earthengine authenticate
+
+in your command line, or ee.Authenticate() in Python, and then retry.
+2026-12-19 14:07:47,094 [INFO] plov_chrok: Computing road-level terrain features (buffer=30.0 m, CRS=EPSG:32648)...
+2026-12-19 14:08:01,274 [INFO] plov_chrok: Computing metric distances to OSM rivers, canals, waterways, and waterbodies...
+2026-12-19 14:08:07,182 [INFO] plov_chrok: Saved 89904 road feature rows to /Users/yossak/Opendata/data/features/phnom_penh_road_features.gpkg and /Users/yossak/Opendata/data/features/phnom_penh_road_features.csv.
+2026-12-19 14:08:11,837 [INFO] plov_chrok: Wrote validation report to /Users/yossak/Opendata/logs/validation_report.md.
+2026-12-19 14:08:11,871 [INFO] plov_chrok: Pipeline completed. Validation summary: {'unique_ids': True, 'valid_geoms': True, 'within_boundary': True, 'slope_ok': True, 'dist_ok': True, 'pct_ok': True, 'road_count': 89904, 'waterway_count': 439, 'waterbody_count': 2260, 'maps_generated': ['map_roads_fabdem_elevation.png']}
+2026-12-19 14:32:52,076 [WARNING] plov_chrok: GEE WorldCover unavailable (Google Earth Engine is not ready (missing/unregistered Cloud project or credentials). Register a Cloud project for Earth Engine at https://developers.google.com/earth-engine/guides/access, set EE_PROJECT=<your-project-id> (or run `earthengine authenticate`), and retry. Original error: Not signed up for Earth Engine or project is not registered. Visit https://developers.google.com/earth-engine/guides/access); falling back to official ESA WorldCover v200 10 m AWS COGs.
+2026-12-19 14:32:52,110 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:32:52,111 [INFO] plov_chrok: Streaming ESA WorldCover v200 10 m COG window for Phnom Penh (2 tiles)...
+2026-12-19 14:33:00,331 [INFO] plov_chrok: Saved clipped WorldCover v200 raster /Users/yossak/Opendata/data/processed/worldcover_v200_phnom_penh.tif (shape=3484x3458, 979,723 bytes).
+2026-12-19 14:33:01,088 [INFO] plov_chrok: Computing 10 m WorldCover v200 stats for 89904 road buffers (buffer=30.0 m)...
+2026-12-19 14:33:15,225 [INFO] plov_chrok: Saved WorldCover features for 89904 roads to /Users/yossak/Opendata/data/processed/worldcover_road_features.csv.
+2026-12-19 14:33:24,088 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:33:24,092 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:33:24,312 [INFO] plov_chrok: Using cached OSM roads /Users/yossak/Opendata/data/raw/osm_roads.gpkg (89904 segments).
+2026-12-19 14:33:24,318 [INFO] plov_chrok: Using cached OSM waterways /Users/yossak/Opendata/data/raw/osm_waterways.gpkg (439 features).
+2026-12-19 14:33:24,329 [INFO] plov_chrok: Using cached OSM waterbodies /Users/yossak/Opendata/data/raw/osm_waterbodies.gpkg (2260 features).
+2026-12-19 14:33:24,336 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:33:24,459 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/copernicus_elevation_phnom_penh.tif.
+2026-12-19 14:33:24,460 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/fabdem_elevation_phnom_penh.tif.
+2026-12-19 14:33:24,460 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/copernicus_slope_phnom_penh.tif.
+2026-12-19 14:33:24,460 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/fabdem_slope_phnom_penh.tif.
+2026-12-19 14:33:24,568 [INFO] plov_chrok: Using cached WorldCover road features /Users/yossak/Opendata/data/processed/worldcover_road_features.csv (89904 rows).
+2026-12-19 14:33:27,259 [ERROR] plov_chrok: HydroSHEDS 15ACC (GEE) failed: Google Earth Engine is not ready (missing/unregistered Cloud project or credentials). Register a Cloud project for Earth Engine at https://developers.google.com/earth-engine/guides/access, set EE_PROJECT=<your-project-id> (or run `earthengine authenticate`), and retry. Original error: Not signed up for Earth Engine or project is not registered. Visit https://developers.google.com/earth-engine/guides/access
+2026-12-19 14:33:30,570 [ERROR] plov_chrok: CHIRPS Daily (GEE) failed: Google Earth Engine is not ready (missing/unregistered Cloud project or credentials). Register a Cloud project for Earth Engine at https://developers.google.com/earth-engine/guides/access, set EE_PROJECT=<your-project-id> (or run `earthengine authenticate`), and retry. Original error: Not signed up for Earth Engine or project is not registered. Visit https://developers.google.com/earth-engine/guides/access
+2026-12-19 14:33:30,884 [INFO] plov_chrok: Computing road-level terrain features (buffer=30.0 m, CRS=EPSG:32648)...
+2026-12-19 14:33:45,474 [INFO] plov_chrok: Computing metric distances to OSM rivers, canals, waterways, and waterbodies...
+2026-12-19 14:33:51,543 [INFO] plov_chrok: Saved 89904 road feature rows to /Users/yossak/Opendata/data/features/phnom_penh_road_features.gpkg and /Users/yossak/Opendata/data/features/phnom_penh_road_features.csv.
+2026-12-19 14:33:56,175 [INFO] plov_chrok: Wrote validation report to /Users/yossak/Opendata/logs/validation_report.md.
+2026-12-19 14:33:56,207 [INFO] plov_chrok: Pipeline completed. Validation summary: {'unique_ids': True, 'valid_geoms': True, 'within_boundary': True, 'slope_ok': True, 'dist_ok': True, 'pct_ok': True, 'road_count': 89904, 'waterway_count': 439, 'waterbody_count': 2260, 'maps_generated': ['map_roads_fabdem_elevation.png', 'map_roads_builtup_coverage.png']}
+2026-12-19 14:36:45,190 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:36:45,194 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:36:45,423 [INFO] plov_chrok: Using cached OSM roads /Users/yossak/Opendata/data/raw/osm_roads.gpkg (89904 segments).
+2026-12-19 14:36:45,428 [INFO] plov_chrok: Using cached OSM waterways /Users/yossak/Opendata/data/raw/osm_waterways.gpkg (439 features).
+2026-12-19 14:36:45,439 [INFO] plov_chrok: Using cached OSM waterbodies /Users/yossak/Opendata/data/raw/osm_waterbodies.gpkg (2260 features).
+2026-12-19 14:36:45,448 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:36:45,596 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/copernicus_elevation_phnom_penh.tif.
+2026-12-19 14:36:45,597 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/fabdem_elevation_phnom_penh.tif.
+2026-12-19 14:36:45,598 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/copernicus_slope_phnom_penh.tif.
+2026-12-19 14:36:45,598 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/fabdem_slope_phnom_penh.tif.
+2026-12-19 14:36:45,707 [INFO] plov_chrok: Using cached WorldCover road features /Users/yossak/Opendata/data/processed/worldcover_road_features.csv (89904 rows).
+2026-12-19 14:36:51,984 [INFO] plov_chrok: Initialized Google Earth Engine (project=plov-chrok-gee).
+2026-12-19 14:36:54,296 [INFO] plov_chrok: Verified WWF/HydroSHEDS/15ACC (band=b1, crs=EPSG:4326, nominal_scale=463.8 m). Note: ~460 m resolution reflects coarse regional drainage, not street-level drains.
+2026-12-19 14:52:10,413 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:52:10,417 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:52:10,642 [INFO] plov_chrok: Using cached OSM roads /Users/yossak/Opendata/data/raw/osm_roads.gpkg (89904 segments).
+2026-12-19 14:52:10,647 [INFO] plov_chrok: Using cached OSM waterways /Users/yossak/Opendata/data/raw/osm_waterways.gpkg (439 features).
+2026-12-19 14:52:10,658 [INFO] plov_chrok: Using cached OSM waterbodies /Users/yossak/Opendata/data/raw/osm_waterbodies.gpkg (2260 features).
+2026-12-19 14:52:10,668 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:52:10,818 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/copernicus_elevation_phnom_penh.tif.
+2026-12-19 14:52:10,819 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/fabdem_elevation_phnom_penh.tif.
+2026-12-19 14:52:10,819 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/copernicus_slope_phnom_penh.tif.
+2026-12-19 14:52:10,819 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/fabdem_slope_phnom_penh.tif.
+2026-12-19 14:52:10,927 [INFO] plov_chrok: Using cached WorldCover road features /Users/yossak/Opendata/data/processed/worldcover_road_features.csv (89904 rows).
+2026-12-19 14:52:16,599 [INFO] plov_chrok: Initialized Google Earth Engine (project=plov-chrok-gee).
+2026-12-19 14:52:18,855 [INFO] plov_chrok: Verified WWF/HydroSHEDS/15ACC (band=b1, crs=EPSG:4326, nominal_scale=463.8 m). Note: ~460 m resolution reflects coarse regional drainage, not street-level drains.
+2026-12-19 14:52:18,869 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:52:18,871 [INFO] plov_chrok: Downloading Phnom Penh WWF/HydroSHEDS/15ACC clip via GEE getDownloadURL...
+2026-12-19 14:52:21,928 [INFO] plov_chrok: Saved HydroSHEDS clip /Users/yossak/Opendata/data/processed/hydrosheds_15acc_phnom_penh.tif (7,086 bytes).
+2026-12-19 14:52:23,752 [INFO] plov_chrok: Sampling HydroSHEDS 15ACC for 89904 road buffers (buffer=30.0 m)...
+2026-12-19 14:52:36,443 [INFO] plov_chrok: Saved HydroSHEDS features for 89904 roads to /Users/yossak/Opendata/data/processed/hydrology_road_features.csv.
+2026-12-19 14:52:38,458 [INFO] plov_chrok: Initialized Google Earth Engine (project=plov-chrok-gee).
+2026-12-19 14:52:41,424 [INFO] plov_chrok: Fetching CHIRPS Daily for 2020-01-01 to 2021-01-01...
+2026-12-19 14:52:44,143 [INFO] plov_chrok: Fetching CHIRPS Daily for 2021-01-01 to 2022-01-01...
+2026-12-19 14:52:46,884 [INFO] plov_chrok: Fetching CHIRPS Daily for 2022-01-01 to 2023-01-01...
+2026-12-19 14:52:48,709 [INFO] plov_chrok: Fetching CHIRPS Daily for 2023-01-01 to 2024-01-01...
+2026-12-19 14:52:50,131 [INFO] plov_chrok: Fetching CHIRPS Daily for 2024-01-01 to 2025-01-01...
+2026-12-19 14:52:51,620 [INFO] plov_chrok: Saved 1827 daily CHIRPS records to /Users/yossak/Opendata/data/processed/rainfall_summary.csv.
+2026-12-19 14:52:51,935 [INFO] plov_chrok: Computing road-level terrain features (buffer=30.0 m, CRS=EPSG:32648)...
+2026-12-19 14:53:06,433 [INFO] plov_chrok: Computing metric distances to OSM rivers, canals, waterways, and waterbodies...
+2026-12-19 14:53:12,748 [INFO] plov_chrok: Saved 89904 road feature rows to /Users/yossak/Opendata/data/features/phnom_penh_road_features.gpkg and /Users/yossak/Opendata/data/features/phnom_penh_road_features.csv.
+2026-12-19 14:53:17,380 [INFO] plov_chrok: Wrote validation report to /Users/yossak/Opendata/logs/validation_report.md.
+2026-12-19 14:53:17,408 [INFO] plov_chrok: Pipeline completed. Validation summary: {'unique_ids': True, 'valid_geoms': True, 'within_boundary': True, 'slope_ok': True, 'dist_ok': True, 'pct_ok': True, 'road_count': 89904, 'waterway_count': 439, 'waterbody_count': 2260, 'maps_generated': ['map_roads_fabdem_elevation.png', 'map_roads_builtup_coverage.png']}
+2026-12-19 14:53:49,530 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:53:49,534 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:53:49,750 [INFO] plov_chrok: Using cached OSM roads /Users/yossak/Opendata/data/raw/osm_roads.gpkg (89904 segments).
+2026-12-19 14:53:49,755 [INFO] plov_chrok: Using cached OSM waterways /Users/yossak/Opendata/data/raw/osm_waterways.gpkg (439 features).
+2026-12-19 14:53:49,765 [INFO] plov_chrok: Using cached OSM waterbodies /Users/yossak/Opendata/data/raw/osm_waterbodies.gpkg (2260 features).
+2026-12-19 14:53:49,772 [INFO] plov_chrok: Using cached boundary /Users/yossak/Opendata/data/boundaries/phnom_penh_boundary.gpkg (features=1, area=688.50 km2).
+2026-12-19 14:53:49,896 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/copernicus_elevation_phnom_penh.tif.
+2026-12-19 14:53:49,898 [INFO] plov_chrok: Using cached processed elevation raster /Users/yossak/Opendata/data/processed/fabdem_elevation_phnom_penh.tif.
+2026-12-19 14:53:49,898 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/copernicus_slope_phnom_penh.tif.
+2026-12-19 14:53:49,898 [INFO] plov_chrok: Using cached slope raster /Users/yossak/Opendata/data/processed/fabdem_slope_phnom_penh.tif.
+2026-12-19 14:53:50,002 [INFO] plov_chrok: Using cached WorldCover road features /Users/yossak/Opendata/data/processed/worldcover_road_features.csv (89904 rows).
+2026-12-19 14:53:50,010 [INFO] plov_chrok: Using cached HydroSHEDS features /Users/yossak/Opendata/data/processed/hydrology_road_features.csv (89904 rows).
+2026-12-19 14:53:50,011 [INFO] plov_chrok: Using cached CHIRPS rainfall summary /Users/yossak/Opendata/data/processed/rainfall_summary.csv (1827 rows).
+2026-12-19 14:53:50,354 [INFO] plov_chrok: Using cached road feature dataset /Users/yossak/Opendata/data/features/phnom_penh_road_features.gpkg (89904 rows).
+2026-12-19 14:53:54,688 [INFO] plov_chrok: Wrote validation report to /Users/yossak/Opendata/logs/validation_report.md.
+2026-12-19 14:53:54,708 [INFO] plov_chrok: Pipeline completed. Validation summary: {'unique_ids': True, 'valid_geoms': True, 'within_boundary': True, 'slope_ok': True, 'dist_ok': True, 'pct_ok': True, 'road_count': 89904, 'waterway_count': 439, 'waterbody_count': 2260, 'maps_generated': ['map_roads_fabdem_elevation.png', 'map_roads_builtup_coverage.png']}

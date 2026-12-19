@@ -1,0 +1,285 @@
+{
+  "project": "Plov Chrok \u2014 Phnom Penh Road-Flood Susceptibility Data Pipeline",
+  "metric_crs": "EPSG:32648",
+  "sources": {
+    "boundary": {
+      "name": "Phnom Penh, Cambodia",
+      "source": "OpenStreetMap Nominatim via OSMnx (geocode_to_gdf)",
+      "osm_type": "relation",
+      "osm_id": 2199033,
+      "boundary_type": "Administrative boundary polygon (not bounding box)",
+      "retrieved_utc": "2026-12-19T06:58:13Z",
+      "crs": "EPSG:4326",
+      "metric_crs_for_area": "EPSG:32648",
+      "area_km2": 688.498,
+      "bounds_epsg4326": [
+        104.720405,
+        11.420085,
+        105.037376,
+        11.734952
+      ],
+      "output_path": "data/boundaries/phnom_penh_boundary.gpkg",
+      "licence": "ODbL 1.0 (OpenStreetMap contributors)"
+    },
+    "dem": {
+      "processed_utc": "2026-12-19T07:53:49Z",
+      "metric_crs": "EPSG:32648",
+      "target_resolution_m": 30.0,
+      "nodata_value": -9999.0,
+      "slope_algorithm": "Horn (1981) 3x3 finite difference with strict nodata edge masking",
+      "local_source_diagnostics": {
+        "copernicus_glo30_dsm": {
+          "path": "data/phnom_penh/copernicus_glo30/phnom_penh_glo30_dsm.tif",
+          "crs": "EPSG:4326",
+          "shape": [
+            1134,
+            1141
+          ],
+          "resolution": [
+            0.0002777777777777778,
+            0.0002777777777777778
+          ],
+          "nodata": null,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": -26.291,
+          "clean_max": 139.665,
+          "clean_mean": 10.531
+        },
+        "fabdem_clean": {
+          "path": "data/phnom_penh/fabdem/phnom_penh_fabdem.tif",
+          "crs": "EPSG:4326",
+          "shape": [
+            1134,
+            1141
+          ],
+          "resolution": [
+            0.0002777777777777778,
+            0.0002777777777777773
+          ],
+          "nodata": null,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": -25.28,
+          "clean_max": 133.28,
+          "clean_mean": 10.072
+        },
+        "fabdem_legacy_elevation_file": {
+          "path": "data/phnom_penh/fabdem/phnom_penh_elevation.tif",
+          "crs": "EPSG:4326",
+          "shape": [
+            1134,
+            1141
+          ],
+          "resolution": [
+            0.0002777777777777778,
+            0.0002777777777777773
+          ],
+          "nodata": null,
+          "extreme_sentinel_pixels": 553791,
+          "clean_min": -25.28,
+          "clean_max": 89.94,
+          "clean_mean": 10.176
+        },
+        "fabdem_legacy_slope_file": {
+          "path": "data/phnom_penh/fabdem/phnom_penh_slope.tif",
+          "crs": "EPSG:32648",
+          "shape": [
+            1143,
+            1134
+          ],
+          "resolution": [
+            30.499580343203363,
+            30.499580343203363
+          ],
+          "nodata": -9999.0,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": 0.0,
+          "clean_max": 90.0,
+          "clean_mean": 1.503
+        }
+      },
+      "processed_outputs": {
+        "copernicus_elevation": {
+          "path": "data/processed/copernicus_elevation_phnom_penh.tif",
+          "crs": "EPSG:32648",
+          "shape": [
+            1163,
+            1153
+          ],
+          "resolution": [
+            30.0,
+            30.0
+          ],
+          "nodata": -9999.0,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": -26.042,
+          "clean_max": 91.726,
+          "clean_mean": 10.811
+        },
+        "fabdem_elevation": {
+          "path": "data/processed/fabdem_elevation_phnom_penh.tif",
+          "crs": "EPSG:32648",
+          "shape": [
+            1163,
+            1153
+          ],
+          "resolution": [
+            30.0,
+            30.0
+          ],
+          "nodata": -9999.0,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": -25.176,
+          "clean_max": 89.766,
+          "clean_mean": 10.177
+        },
+        "copernicus_slope": {
+          "path": "data/processed/copernicus_slope_phnom_penh.tif",
+          "crs": "EPSG:32648",
+          "shape": [
+            1163,
+            1153
+          ],
+          "resolution": [
+            30.0,
+            30.0
+          ],
+          "nodata": -9999.0,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": 0.0,
+          "clean_max": 25.969,
+          "clean_mean": 1.061
+        },
+        "fabdem_slope": {
+          "path": "data/processed/fabdem_slope_phnom_penh.tif",
+          "crs": "EPSG:32648",
+          "shape": [
+            1163,
+            1153
+          ],
+          "resolution": [
+            30.0,
+            30.0
+          ],
+          "nodata": -9999.0,
+          "extreme_sentinel_pixels": 0,
+          "clean_min": 0.0,
+          "clean_max": 25.762,
+          "clean_mean": 0.412
+        }
+      },
+      "sources": {
+        "copernicus_glo30": {
+          "dataset": "Copernicus DEM GLO-30 (DGED/COG 30m)",
+          "vertical_datum": "EGM2008 orthometric height (m)",
+          "local_input": "data/phnom_penh/copernicus_glo30/phnom_penh_glo30_dsm.tif",
+          "licence": "Copernicus DEM Licence (ESA / Airbus)"
+        },
+        "fabdem": {
+          "dataset": "FABDEM v1-2 (Forest And Buildings removed Copernicus DEM)",
+          "vertical_datum": "EGM2008 bare-earth terrain height (m)",
+          "local_input": "data/phnom_penh/fabdem/phnom_penh_fabdem.tif",
+          "note": "Optional bare-earth comparison; legacy phnom_penh_elevation.tif had 1e20 fill values and phnom_penh_slope.tif had 90 deg edge artifacts, so both elevation and slope were cleanly reprocessed onto EPSG:32648.",
+          "licence": "CC-BY 4.0 (University of Bristol)"
+        }
+      }
+    },
+    "openstreetmap": {
+      "source": "OpenStreetMap Overpass API via OSMnx",
+      "retrieved_utc": "2026-12-19T07:53:49Z",
+      "crs": "EPSG:4326",
+      "road_segment_count": 89904,
+      "waterway_count": 439,
+      "waterway_type_counts": {
+        "canal": 261,
+        "stream": 103,
+        "ditch": 34,
+        "river": 24,
+        "drain": 17
+      },
+      "waterbody_count": 2260,
+      "outputs": {
+        "roads": "data/raw/osm_roads.gpkg",
+        "waterways": "data/raw/osm_waterways.gpkg",
+        "waterbodies": "data/raw/osm_waterbodies.gpkg"
+      },
+      "limitations": "OSM drainage mapping (drains, ditches, canals) may be incomplete or non-current.",
+      "licence": "ODbL 1.0 (OpenStreetMap contributors)"
+    },
+    "road_features": {
+      "generated_utc": "2026-12-19T07:53:12Z",
+      "crs": "EPSG:32648",
+      "road_segment_count": 89904,
+      "zonal_method": "30.0 m metric road buffer with all_touched=True raster sampling",
+      "distance_method": "Euclidean nearest distance in metres (EPSG:32648)",
+      "outputs": {
+        "gpkg": "data/features/phnom_penh_road_features.gpkg",
+        "csv": "data/features/phnom_penh_road_features.csv"
+      },
+      "flood_labels_present": false,
+      "note": "No flood_label column is fabricated; predictors are stored separately from future observed flood labels."
+    },
+    "worldcover": {
+      "dataset": "ESA/WorldCover/v200",
+      "access_method": "Official ESA WorldCover v200 10 m AWS Open Data COGs (/vsicurl/)",
+      "year": 2021,
+      "band": "Map",
+      "resolution_m": 10,
+      "buffer_m": 30.0,
+      "class_legend_verified": {
+        "10": "Tree cover",
+        "20": "Shrubland",
+        "30": "Grassland",
+        "40": "Cropland",
+        "50": "Built-up",
+        "60": "Bare / sparse vegetation",
+        "70": "Snow and ice",
+        "80": "Permanent water bodies",
+        "90": "Herbaceous wetland",
+        "95": "Mangroves",
+        "100": "Moss and lichen"
+      },
+      "vegetation_classes_included": [
+        10,
+        20,
+        30,
+        40,
+        90,
+        95
+      ],
+      "retrieved_utc": "2026-12-19T07:33:15Z",
+      "output_path": "data/processed/worldcover_road_features.csv",
+      "limitations": "WorldCover is a land-cover classification, not a direct measurement of surface imperviousness.",
+      "licence": "CC-BY 4.0 (ESA WorldCover consortium)"
+    },
+    "hydrosheds": {
+      "dataset": "WWF/HydroSHEDS/15ACC",
+      "band": "b1",
+      "units": "Number of upstream contributing cells",
+      "crs": "EPSG:4326",
+      "nominal_scale_m": 463.83,
+      "buffer_m": 30.0,
+      "statistic": "mean and max within road buffer (all_touched=True on native cells)",
+      "suitability_assessment": "15 arc-second (~460 m) captures regional river/basin flow accumulation context only; it is too coarse to represent street-level drainage networks in Phnom Penh.",
+      "retrieved_utc": "2026-12-19T07:52:36Z",
+      "clip_raster": "data/processed/hydrosheds_15acc_phnom_penh.tif",
+      "output_path": "data/processed/hydrology_road_features.csv",
+      "licence": "HydroSHEDS Licence (WWF)"
+    },
+    "chirps": {
+      "dataset": "UCSB-CHG/CHIRPS/DAILY",
+      "band": "precipitation",
+      "units": "mm/day (daily precipitation)",
+      "temporal_resolution": "Daily (does NOT provide 1-hour or 3-hour sub-daily intensity)",
+      "spatial_resolution_deg": 0.05,
+      "date_range_queried": [
+        "2020-01-01",
+        "2025-01-01"
+      ],
+      "days_retrieved": 1827,
+      "retrieved_utc": "2026-12-19T07:52:51Z",
+      "output_path": "data/processed/rainfall_summary.csv",
+      "licence": "Public Domain / CC0 (UCSB Climate Hazards Group)"
+    }
+  },
+  "last_updated_utc": "2026-12-19T07:53:49Z"
+}

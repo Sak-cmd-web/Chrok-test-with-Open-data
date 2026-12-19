@@ -1,0 +1,19 @@
+# Requirements for the Plov Chrok geospatial data pipeline
+
+# Core geospatial & scientific stack (installed in .venv)
+geopandas>=1.0.0
+osmnx>=2.0.0
+rasterio>=1.4.0
+shapely>=2.0.0
+pyproj>=3.6.0
+pyogrio>=0.10.0
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.13.0
+requests>=2.31.0
+
+# Google Earth Engine (required for HydroSHEDS and CHIRPS stages)
+earthengine-api>=1.0.0
+
+# Optional plotting for validation maps
+matplotlib>=3.8.0
